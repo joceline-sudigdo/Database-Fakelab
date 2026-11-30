@@ -16,17 +16,40 @@ export const mockProducts: Product[] = [
   { id: 'p-tumbler', nama: 'Tumbler Stainless 500 ml', kategori: 'tumbler', deskripsi: 'Tumbler stainless double wall, cetak keliling atau satu sisi.', hargaDasar: 55000, minimalOrder: 24, estimasiProduksiHari: 10, gambar: '/images/tumbler.jpg', modelUrl: '/models/tumbler.glb', stok: 150, stokMinimum: 40 },
 ]
 
+// Tiap kategori punya 2–4 pilihan bahan. Harga tambahan relatif terhadap harga dasar produk (nilai mock).
 export const mockFabrics: Fabric[] = [
+  // Kaos
   { id: 'f-24s', nama: 'Cotton Combed 24s', tambahan: 0, deskripsi: 'Halus, adem, bahan standar.', kategori: ['tshirt'] },
+  { id: 'f-30s', nama: 'Cotton Combed 30s', tambahan: -3000, deskripsi: 'Lebih tipis dan ringan, nyaman untuk cuaca panas.', kategori: ['tshirt'] },
   { id: 'f-16s', nama: 'Heavyweight Cotton 16s', tambahan: 12000, deskripsi: 'Tebal, jatuh kaku, cocok untuk boxy fit.', kategori: ['tshirt'] },
-  { id: 'f-lacoste', nama: 'Lacoste Cotton (Pique)', tambahan: 0, deskripsi: 'Tekstur pori khas polo, tidak mudah kusut.', kategori: ['polo'] },
+  { id: 'f-cvc', nama: 'CVC 24s (Katun-Poliester)', tambahan: -5000, deskripsi: 'Campuran katun & poliester, tidak mudah melar.', kategori: ['tshirt'] },
+  // Polo
+  { id: 'f-lacoste', nama: 'Lacoste Cotton (Pique)', tambahan: 0, deskripsi: 'Tekstur pori khas polo, adem dan menyerap keringat.', kategori: ['polo'] },
+  { id: 'f-lacoste-cvc', nama: 'Lacoste CVC', tambahan: -5000, deskripsi: 'Campuran katun-poliester, warna awet dan tidak mudah kusut.', kategori: ['polo'] },
+  { id: 'f-lacoste-pe', nama: 'Lacoste PE', tambahan: -12000, deskripsi: 'Poliester ekonomis untuk seragam event jumlah besar.', kategori: ['polo'] },
+  // Kemeja
   { id: 'f-drill', nama: 'Drill American', tambahan: 0, deskripsi: 'Kain kokoh untuk kemeja PDH dan celana.', kategori: ['kemeja', 'pants'] },
+  { id: 'f-oxford', nama: 'Oxford', tambahan: 8000, deskripsi: 'Anyaman rapi, kesan formal, nyaman dipakai seharian.', kategori: ['kemeja'] },
+  { id: 'f-tropical', nama: 'Tropical', tambahan: -6000, deskripsi: 'Ringan dan jatuh, umum untuk seragam kantor.', kategori: ['kemeja'] },
+  // Hoodie & jaket
   { id: 'f-fleece', nama: 'Heavy Fleece 330 GSM', tambahan: 35000, deskripsi: 'Tebal dan hangat untuk hoodie dan jaket.', kategori: ['hoodie', 'outerwear'] },
+  { id: 'f-cotton-fleece', nama: 'Cotton Fleece 280 GSM', tambahan: 20000, deskripsi: 'Bagian dalam berbulu halus, hangat tapi tidak terlalu tebal.', kategori: ['hoodie'] },
+  { id: 'f-baby-terry', nama: 'Baby Terry', tambahan: 10000, deskripsi: 'Bagian dalam bertekstur handuk, cocok untuk cuaca tropis.', kategori: ['hoodie'] },
   { id: 'f-taslan', nama: 'Taslan Waterproof', tambahan: 10000, deskripsi: 'Ringan dan tahan cipratan air untuk jaket.', kategori: ['outerwear'] },
+  { id: 'f-parasut', nama: 'Parasut', tambahan: 0, deskripsi: 'Ringan, cepat kering, populer untuk jaket coach.', kategori: ['outerwear'] },
+  // Celana & topi
   { id: 'f-twill', nama: 'Cotton Twill', tambahan: 0, deskripsi: 'Kain tebal untuk topi dan celana.', kategori: ['headwear', 'pants'] },
+  { id: 'f-chino', nama: 'Chino Stretch', tambahan: 15000, deskripsi: 'Sedikit elastis, nyaman untuk bergerak.', kategori: ['pants'] },
+  { id: 'f-rafel', nama: 'Rafel', tambahan: -5000, deskripsi: 'Kain ekonomis untuk topi event.', kategori: ['headwear'] },
+  { id: 'f-mesh', nama: 'Twill + Jaring (Trucker)', tambahan: 5000, deskripsi: 'Panel depan twill, belakang jaring agar sirkulasi udara lancar.', kategori: ['headwear'] },
+  // Totebag
   { id: 'f-canvas', nama: 'Kanvas 12 oz', tambahan: 0, deskripsi: 'Kanvas tebal, kuat menahan beban.', kategori: ['totebag'] },
+  { id: 'f-drill-bag', nama: 'Drill', tambahan: -4000, deskripsi: 'Lebih tipis dari kanvas, tetap kuat untuk pemakaian harian.', kategori: ['totebag'] },
   { id: 'f-blacu', nama: 'Blacu', tambahan: -8000, deskripsi: 'Kain tipis ekonomis untuk goodie bag.', kategori: ['totebag'] },
+  { id: 'f-spunbond', nama: 'Spunbond', tambahan: -15000, deskripsi: 'Kain non-woven paling ekonomis untuk seminar.', kategori: ['totebag'] },
+  // Tumbler
   { id: 'f-stainless', nama: 'Stainless Steel 304', tambahan: 0, deskripsi: 'Double wall, menjaga suhu minuman.', kategori: ['tumbler'] },
+  { id: 'f-aluminium', nama: 'Aluminium', tambahan: -8000, deskripsi: 'Ringan, satu lapis, cocok untuk botol olahraga.', kategori: ['tumbler'] },
   { id: 'f-tritan', nama: 'Plastik Tritan (BPA free)', tambahan: -15000, deskripsi: 'Ringan, bening, aman untuk minuman.', kategori: ['tumbler'] },
 ]
 

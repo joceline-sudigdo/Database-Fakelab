@@ -17,7 +17,7 @@ import { useStoresHydrated } from '@/stores/hydrationStore'
 import { waLink } from '@/utils/format'
 import type { CustomizerConfig, PrintArea, Product } from '@/types'
 
-const STEPS = ['Siluet', 'Teknik sablon', 'Bahan', 'Ukuran']
+const STEPS = ['Produk', 'Teknik sablon', 'Bahan', 'Ukuran']
 const SAVED_KEY = 'fakelab-saved-configs-v2'
 interface Saved { id: string; savedAt: string; label: string; config: CustomizerConfig }
 
