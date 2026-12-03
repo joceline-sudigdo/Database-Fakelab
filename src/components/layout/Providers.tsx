@@ -10,5 +10,5 @@ export default function Providers({ children }: { children: ReactNode }) {
   useEffect(() => {
     Promise.all([useAuthStore.persist.rehydrate(), useCartStore.persist.rehydrate()]).finally(done)
   }, [done])
-  return <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>{children}</ThemeProvider>
+  return <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>{children}</ThemeProvider>
 }

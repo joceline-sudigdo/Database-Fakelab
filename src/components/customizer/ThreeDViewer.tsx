@@ -69,7 +69,15 @@ const ThreeDViewer = forwardRef<ViewerHandle, Props>(function ThreeDViewer({ mod
   )
 
   return (
-    <div className={`panel relative overflow-hidden ${className}`}>
+    <div className={`panel relative overflow-hidden bg-background bg-grid ${className}`}>
+      {/* Bingkai "meja cetak": label kamera + tanda registrasi di sudut */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between border-b border-border bg-card/90 px-3 py-2">
+        <span className="label-tech"><span className="text-primary">■</span> Mockup 3D · {auto ? 'putar otomatis' : 'drag untuk memutar'}</span>
+        <span className="stamp rotate-2 px-2 py-0.5 text-[9px]">CAD preview 3D</span>
+      </div>
+      {['left-3 top-14 border-l-2 border-t-2', 'right-3 top-14 border-r-2 border-t-2', 'left-3 bottom-16 border-b-2 border-l-2', 'right-3 bottom-16 border-b-2 border-r-2'].map((c) => (
+        <span key={c} aria-hidden className={`pointer-events-none absolute z-10 h-5 w-5 border-primary/70 ${c}`} />
+      ))}
       <Canvas shadows={!low} dpr={low ? [1, 1.25] : [1, 2]} camera={{ position: [0, 0, 4.2], fov: 35 }} gl={{ preserveDrawingBuffer: true, antialias: !low }}>
         <Bridge apiRef={bridge} />
         <ambientLight intensity={0.6} />
@@ -88,7 +96,7 @@ const ThreeDViewer = forwardRef<ViewerHandle, Props>(function ThreeDViewer({ mod
         <OrbitControls ref={(c) => { controls.current = c as unknown as OrbitControlsImpl | null }} enablePan={false} enableDamping minDistance={2} maxDistance={7} autoRotate={auto} autoRotateSpeed={1.5} />
       </Canvas>
       {usingPlaceholder && (
-        <p className="absolute left-3 top-3 flex max-w-[80%] items-start gap-2 rounded border border-warning/40 bg-background/90 p-2 text-xs text-warning">
+        <p className="absolute left-3 top-12 z-10 flex max-w-[80%] items-start gap-2 border border-warning/50 bg-background/95 p-2 font-mono text-[10px] uppercase tracking-wider text-warning">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Model GLB belum tersedia. Memakai bentuk placeholder (bukan model produk realistis).
         </p>
       )}

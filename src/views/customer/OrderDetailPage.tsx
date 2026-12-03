@@ -2,11 +2,11 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { MessageCircle, Upload } from 'lucide-react'
+import { ArrowLeft, MessageCircle, Upload } from 'lucide-react'
 import AsyncState from '@/components/common/AsyncState'
-import StatusBadge from '@/components/common/StatusBadge'
 import ItemSummary from '@/components/dashboard/ItemSummary'
 import OrderTimeline from '@/components/dashboard/OrderTimeline'
+import OrderStatusHero from '@/components/dashboard/OrderStatusHero'
 import { useAsync } from '@/hooks/useAsync'
 import { useLookups } from '@/hooks/useLookups'
 import { orderService } from '@/services/order.service'
@@ -43,62 +43,105 @@ export default function OrderDetailPage() {
     r.readAsDataURL(f)
   }
 
+  const bayarLabel = (o: NonNullable<typeof order>) =>
+    o.diverifikasiPada ? 'Lunas · terverifikasi ✓' : o.bukti?.status === 'menunggu' ? 'Bukti dicek admin' : o.bukti?.status === 'ditolak' ? 'Bukti ditolak' : o.hargaFinal === null ? 'Menunggu harga final' : 'Belum dibayar'
+
   return (
     <div className="space-y-6">
-      <Link href="/customer/orders" className="text-sm text-primary">← Pesanan saya</Link>
+      <Link href="/customer/orders" className="inline-flex items-center gap-1 font-mono text-[11px] font-bold uppercase tracking-widest text-primary hover:underline"><ArrowLeft className="h-3.5 w-3.5" /> Pesanan saya</Link>
       <AsyncState loading={o.loading} error={o.error} onRetry={o.reload} empty={!order} emptyText="Pesanan tidak ditemukan.">
         {order && (<>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="font-mono text-2xl font-bold">{order.kode}</h1><StatusBadge s={order.status} />
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-border pb-5">
+            <div>
+              <p className="flex flex-wrap items-center gap-3"><span className="stamp text-[10px]">● Lacak pesanan</span><span className="label-tech">// Monitor progres produksi</span></p>
+              <h1 className="mt-4 text-5xl md:text-6xl">Status <span className="accent-word">pesanan</span></h1>
+            </div>
+            <div className="text-right">
+              <p className="label-tech">Kode pesanan aktif</p>
+              <p className="mt-1 border-2 border-border bg-card px-3 py-2 font-mono text-sm font-bold"># {order.kode}</p>
+            </div>
           </div>
+
           <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-            <div className="space-y-4">
-              <section className="panel p-5 text-sm">
-                <h2 className="mb-2 text-lg font-bold">Informasi</h2>
-                <p>Tanggal: {formatTanggalJam(order.tanggal)}</p>
-                <p>Opsi: {order.mode === 'mau_nawar' ? 'Mau Nawar' : 'Langsung Bayar'}</p>
-                <p>Kirim ke: {order.alamat.nama}, {order.alamat.alamat}, {order.alamat.kota} {order.alamat.kodePos}</p>
-                {order.catatan && <p>Catatan: {order.catatan}</p>}
-                {order.catatanNego && order.status !== 'perlu_klarifikasi' && <p>Catatan admin: {order.catatanNego}</p>}
-              </section>
+            <div className="space-y-6">
+              <OrderStatusHero order={order} />
               {order.status === 'perlu_klarifikasi' && (
-                <section className="panel space-y-3 border-destructive/50 p-5 text-sm" role="alert">
-                  <h2 className="text-lg font-bold text-destructive">Admin butuh klarifikasi</h2>
-                  <p>{order.catatanNego || 'Ada data pesanan yang perlu dilengkapi.'}</p>
-                  <a className="btn btn-primary" target="_blank" rel="noreferrer" href={waLink(`Halo FAKELAB, saya ingin melengkapi klarifikasi untuk pesanan ${order.kode}.`)}>
+                <section className="border-2 border-destructive bg-destructive/10 p-5 text-sm" role="alert">
+                  <h2 className="text-2xl text-destructive">Admin butuh klarifikasi</h2>
+                  <p className="mt-1">{order.catatanNego || 'Ada data pesanan yang perlu dilengkapi.'}</p>
+                  <a className="btn btn-primary mt-4" target="_blank" rel="noreferrer" href={waLink(`Halo FAKELAB, saya ingin melengkapi klarifikasi untuk pesanan ${order.kode}.`)}>
                     <MessageCircle className="h-4 w-4" /> Balas via WhatsApp</a>
                 </section>
               )}
-              <AsyncState loading={lk.loading} error={lk.error} onRetry={lk.reload} empty={!lk.data}>
-                {lk.data && order.items.map((i) => <div key={i.id} className="panel p-5"><ItemSummary item={i} lk={lk.data!} /></div>)}
-              </AsyncState>
-              <section className="panel p-5 text-sm">
-                <h2 className="mb-2 text-lg font-bold">Pembayaran</h2>
-                <p>Estimasi awal: {formatRupiah(order.estimasiTotal)}</p>
-                <p className="text-lg font-bold">{order.hargaFinal !== null ? `Harga final: ${formatRupiah(order.hargaFinal)}` : 'Harga final belum ditetapkan admin.'}</p>
-                <p className="text-muted-foreground">Pembayaran penuh. Ongkir sudah termasuk dalam harga final.</p>
-                {order.mode === 'mau_nawar' && order.status === 'pending' && (
-                  <a className="btn btn-primary mt-3" target="_blank" rel="noreferrer" href={waLink(`Halo FAKELAB, saya ingin negosiasi pesanan ${order.kode} (estimasi ${formatRupiah(order.estimasiTotal)}).`)}>
-                    <MessageCircle className="h-4 w-4" /> Nego via WhatsApp</a>
-                )}
-                {order.bukti && (
-                  <p className="mt-3">Bukti: <span className="font-mono">{order.bukti.fileName}</span> — {order.bukti.status === 'ditolak' ? `ditolak (${order.bukti.alasan})` : order.bukti.status}</p>
-                )}
-                {order.status === 'menunggu_pembayaran' && order.hargaFinal !== null && (
-                  <div className="mt-4 space-y-3 rounded border border-primary/40 p-4">
-                    <p>Transfer <b>{formatRupiah(order.hargaFinal)}</b> ke <b>Bank Contoh 1234567890</b> a.n. FAKELAB <span className="text-muted-foreground">(data mock)</span>.</p>
-                    <p className="text-xs text-muted-foreground">Pembayaran QRIS otomatis akan tersedia setelah backend terpasang. Untuk sementara, unggah bukti transfer.</p>
-                    <label className="btn btn-outline cursor-pointer">
-                      <Upload className="h-4 w-4" /> {busy ? 'Mengunggah…' : 'Unggah bukti pembayaran'}
-                      <input type="file" accept=".jpg,.jpeg,.png,.pdf" className="sr-only" disabled={busy}
-                        onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = '' }} /></label>
-                    <p className="font-mono text-xs text-muted-foreground">JPG, PNG, PDF · maks. 5 MB</p>
-                    {err && <p role="alert" className="text-destructive">{err}</p>}
-                  </div>
-                )}
+              <section className="panel p-5">
+                <div className="mb-4 flex items-center justify-between border-b-2 border-border pb-3">
+                  <h2 className="text-2xl">Log tahapan pesanan</h2><span className="label-tech">[ {order.riwayat.length} entri ]</span>
+                </div>
+                <OrderTimeline riwayat={order.riwayat} mode={order.mode} status={order.status} />
               </section>
             </div>
-            <section className="panel h-fit p-5"><h2 className="mb-4 text-lg font-bold">Status pesanan</h2><OrderTimeline riwayat={order.riwayat} /></section>
+
+            <div className="space-y-6">
+              {/* Kartu perintah kerja */}
+              <section className="border-2 border-primary bg-card shadow-hard">
+                <div className="flex items-start justify-between gap-3 bg-primary p-4 text-primary-foreground">
+                  <div><p className="font-mono text-[10px] font-bold uppercase tracking-widest opacity-90">Kartu pesanan // tiket</p><p className="mt-1 font-display text-3xl">#{order.kode}</p></div>
+                  {order.diverifikasiPada && <span className="rotate-3 border-2 border-foreground bg-background px-2 py-1 font-mono text-[10px] font-bold uppercase text-foreground">Lunas ✓</span>}
+                </div>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-b border-border p-4 font-mono text-xs">
+                  <div><dt className="label-tech">Penerima</dt><dd className="mt-0.5">{order.alamat.nama}</dd></div>
+                  <div><dt className="label-tech">Tanggal masuk</dt><dd className="mt-0.5">{formatTanggalJam(order.tanggal)}</dd></div>
+                  <div><dt className="label-tech">WhatsApp</dt><dd className="mt-0.5">{order.alamat.telepon}</dd></div>
+                  <div><dt className="label-tech">Kirim ke</dt><dd className="mt-0.5">{order.alamat.kota} {order.alamat.kodePos}</dd></div>
+                  <div className="col-span-2"><dt className="label-tech">Alamat</dt><dd className="mt-0.5">{order.alamat.alamat}</dd></div>
+                  {order.catatan && <div className="col-span-2"><dt className="label-tech">Catatan</dt><dd className="mt-0.5">{order.catatan}</dd></div>}
+                  {order.catatanNego && order.status !== 'perlu_klarifikasi' && <div className="col-span-2"><dt className="label-tech">Catatan admin</dt><dd className="mt-0.5">{order.catatanNego}</dd></div>}
+                </dl>
+                <div className="space-y-5 border-b border-border p-4">
+                  <p className="label-tech flex justify-between"><span>Rincian spesifikasi produk</span><span className="text-primary">{order.items.length} item</span></p>
+                  <AsyncState loading={lk.loading} error={lk.error} onRetry={lk.reload} empty={!lk.data}>
+                    {lk.data && order.items.map((i) => <ItemSummary key={i.id} item={i} lk={lk.data!} compact />)}
+                  </AsyncState>
+                </div>
+                <div className="space-y-2 p-4">
+                  <p className="flex justify-between font-mono text-xs"><span className="label-tech">Estimasi awal</span><span>{formatRupiah(order.estimasiTotal)}</span></p>
+                  <div className="flex items-end justify-between gap-3 border border-border p-3">
+                    <span className="label-tech">Harga final</span>
+                    <span className="font-display text-3xl text-primary">{order.hargaFinal !== null ? formatRupiah(order.hargaFinal) : 'Belum ditetapkan'}</span>
+                  </div>
+                  <p className="flex items-center justify-between font-mono text-xs"><span className="label-tech">Status pembayaran</span>
+                    <span className={`border px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest ${order.diverifikasiPada ? 'border-success text-success' : 'border-border'}`}>{bayarLabel(order)}</span></p>
+                  {order.bukti && <p className="font-mono text-[11px] text-muted-foreground">Bukti: {order.bukti.fileName}{order.bukti.status === 'ditolak' ? ` — ditolak (${order.bukti.alasan})` : ''}</p>}
+                  <p className="text-xs text-muted-foreground">Pembayaran penuh. Ongkir sudah termasuk dalam harga final.</p>
+                </div>
+              </section>
+
+              {order.status === 'menunggu_pembayaran' && order.hargaFinal !== null && (
+                <section className="panel space-y-3 p-5 text-sm">
+                  <h2 className="text-2xl">Pembayaran</h2>
+                  <p>Transfer <b className="text-primary">{formatRupiah(order.hargaFinal)}</b> ke <b>Bank Contoh 1234567890</b> a.n. FAKELAB <span className="text-muted-foreground">(data mock)</span>.</p>
+                  <p className="border-l-4 border-secondary bg-secondary/10 p-2 text-xs text-muted-foreground">Pembayaran QRIS otomatis akan tersedia setelah backend terpasang. Untuk sementara, unggah bukti transfer.</p>
+                  <label className="btn btn-primary w-full cursor-pointer">
+                    <Upload className="h-4 w-4" /> {busy ? 'Mengunggah…' : 'Unggah bukti pembayaran'}
+                    <input type="file" accept=".jpg,.jpeg,.png,.pdf" className="sr-only" disabled={busy}
+                      onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = '' }} /></label>
+                  <p className="label-tech">JPG, PNG, PDF · maks. 5 MB</p>
+                  {err && <p role="alert" className="text-destructive">{err}</p>}
+                </section>
+              )}
+
+              <section className="panel space-y-3 p-5">
+                <p className="label-tech">Aksi cepat</p>
+                {order.mode === 'mau_nawar' && order.status === 'pending' ? (
+                  <a className="btn btn-cream w-full" target="_blank" rel="noreferrer" href={waLink(`Halo FAKELAB, saya ingin negosiasi pesanan ${order.kode} (estimasi ${formatRupiah(order.estimasiTotal)}).`)}>
+                    <MessageCircle className="h-4 w-4" /> Nego harga via WhatsApp</a>
+                ) : (
+                  <a className="btn btn-cream w-full" target="_blank" rel="noreferrer" href={waLink(`Halo FAKELAB, saya ingin bertanya tentang pesanan ${order.kode}.`)}>
+                    <MessageCircle className="h-4 w-4" /> Tanya tim produksi via WA</a>
+                )}
+                <Link href="/katalog" className="btn btn-outline w-full">Kembali ke katalog</Link>
+              </section>
+            </div>
           </div>
         </>)}
       </AsyncState>

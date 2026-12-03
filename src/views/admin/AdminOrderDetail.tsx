@@ -110,7 +110,7 @@ export default function AdminOrderDetail() {
                 )}
                 {node}
               </section>
-              <section className="panel p-5"><h2 className="mb-4 text-lg font-bold">Riwayat status</h2><OrderTimeline riwayat={order.riwayat} /></section>
+              <section className="panel p-5"><h2 className="mb-4 text-lg font-bold">Riwayat status</h2><OrderTimeline riwayat={order.riwayat} mode={order.mode} status={order.status} /></section>
             </div>
           </div>
         </>)}

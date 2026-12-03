@@ -8,6 +8,8 @@ const config: Config = {
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
     container: { center: true, padding: '1.25rem', screens: { '2xl': '1400px' } },
+    // Gaya workshop: semua sudut tajam, kecuali yang memang bulat (rounded-full).
+    borderRadius: { none: '0', sm: '0', DEFAULT: '0', md: '0', lg: '0', xl: '0', '2xl': '0', full: '9999px' },
     extend: {
       colors: {
         border: c('border'), input: c('input'), ring: c('ring'),
@@ -23,12 +25,17 @@ const config: Config = {
         warning: c('warning'),
       },
       fontFamily: {
-        heading: ['var(--font-sans)', 'system-ui', 'sans-serif'],
+        display: ['var(--font-display)', 'Impact', 'sans-serif'],
+        heading: ['var(--font-display)', 'Impact', 'sans-serif'],
         body: ['var(--font-sans)', 'system-ui', 'sans-serif'],
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
         mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
       },
-      borderRadius: { lg: 'var(--radius)', md: 'calc(var(--radius) - 2px)', sm: 'calc(var(--radius) - 4px)' },
+      boxShadow: {
+        hard: '4px 4px 0 0 hsl(var(--hard-shadow))',
+        'hard-red': '4px 4px 0 0 hsl(var(--primary))',
+        'hard-sm': '2px 2px 0 0 hsl(var(--hard-shadow))',
+      },
     },
   },
   plugins: [animate],

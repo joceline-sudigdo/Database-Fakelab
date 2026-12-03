@@ -136,7 +136,11 @@ export default function CustomizerPage() {
 
   return (
     <section className="mx-auto max-w-7xl px-5 py-8">
-      <h1 className="text-3xl font-bold">Studio Customizer</h1>
+      <div className="flex flex-wrap items-center gap-3 border-b-2 border-border pb-4">
+        <h1 className="text-4xl md:text-5xl">Studio <span className="accent-word">Lab</span></h1>
+        <span className="tag">Status: interactive mockup</span>
+        {editingId && <span className="tag-outline">Mode edit keranjang</span>}
+      </div>
       <div className="mt-6">
         <AsyncState loading={loading} error={error} onRetry={() => { prods.reload(); opt.reload() }} empty={!product || !opt.data}>
           {product && opt.data && derived && (
@@ -145,7 +149,7 @@ export default function CustomizerPage() {
                 <ThreeDViewer ref={viewer} modelUrl={product.modelUrl} category={product.kategori} color={config.fabricColor} artwork={artwork} className="h-[55vh] min-h-[22rem]" />
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <button className="btn btn-outline" onClick={saveConfig}><Save className="h-4 w-4" /> Simpan</button>
-                  <button className="btn btn-primary" onClick={orderNow}><ShoppingBag className="h-4 w-4" /> Pesan Sekarang</button>
+                  <button className="btn btn-primary col-span-2 sm:col-span-1" onClick={orderNow}><ShoppingBag className="h-4 w-4" /> Pesan Sekarang</button>
                   <button className="btn btn-outline" onClick={wa}><MessageCircle className="h-4 w-4" /> Chat CS</button>
                   <button className="btn btn-outline" onClick={exportPng}><Download className="h-4 w-4" /> Export Mockup</button>
                 </div>
@@ -169,10 +173,11 @@ export default function CustomizerPage() {
                 <ol className="grid grid-cols-4 gap-1" aria-label="Langkah">
                   {STEPS.map((s, i) => (
                     <li key={s}><button onClick={() => setStep((i + 1) as 1 | 2 | 3 | 4)} aria-current={step === i + 1 ? 'step' : undefined}
-                      className={`w-full rounded border px-1 py-2 text-xs ${step === i + 1 ? 'border-primary bg-accent text-accent-foreground font-medium' : 'border-border text-muted-foreground'}`}>{i + 1}. {s}</button></li>
+                      className={`flex w-full items-center gap-1.5 border-2 px-2 py-2 text-left font-mono text-[10px] font-bold uppercase tracking-wider ${step === i + 1 ? 'border-primary bg-primary text-primary-foreground shadow-hard' : step > i + 1 ? 'border-border text-foreground' : 'border-border text-muted-foreground hover:border-foreground'}`}><span className="font-display text-base leading-none">{String(i + 1).padStart(2, '0')}</span><span className="truncate">{s}</span></button></li>
                   ))}
                 </ol>
                 <div className="panel p-4">
+                  <p className="mb-4 flex items-baseline justify-between border-b border-border pb-3"><span className="section-no">{String(step).padStart(2, '0')} //</span><span className="label-tech">{STEPS[step - 1]}</span></p>
                   {step === 1 && <StepProduct products={prods.data!} onProduct={onProduct} onSide={onSide} />}
                   {step === 2 && <StepPrint techniques={opt.data.techniques} sizes={opt.data.printSizes} category={product.kategori} onArea={onArea} />}
                   {step === 3 && <StepFabric fabrics={opt.data.fabrics} category={product.kategori} />}
