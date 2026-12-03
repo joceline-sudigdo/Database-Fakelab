@@ -25,6 +25,8 @@ export default function ApparelModel({ url, color, onRoot }: Props) {
       mat.flatShading = false
       // Generator AI sering mengekspor metallic = 1 sehingga kain tampak gelap seperti logam.
       mat.metalness = 0; mat.roughness = 0.9
+      // Kain hanya satu lapis permukaan: tanpa DoubleSide bagian dalam kerah/lengan tampak bolong dari luar.
+      mat.side = THREE.DoubleSide
       m.material = mat; m.castShadow = true; m.receiveShadow = true
       materials.push(mat)
     })

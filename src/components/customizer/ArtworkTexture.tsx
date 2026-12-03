@@ -25,6 +25,19 @@ const anchorsGlb: Record<PrintArea, Anchor> = {
   back_a3: { u: 0.5, v: 0.66, dir: 'back' },        // pusat A3 ±28 cm di bawah kerah belakang
   left_sleeve: { u: 0.5, v: 0.6, dir: 'side' },     // permukaan luar lengan kiri (sisi +X)
 }
+/**
+ * Titik khusus per model GLB yang proporsinya berbeda dari kaos.
+ * kemeja.glb: model CLO3D pose-A (lengan menyerong), satuan cm asli. Kerah depan ±v 0.93, bahu ±v 0.85,
+ * lebar bbox 116 cm didominasi lengan, jadi dada kiri hanya ±10 cm dari tengah (u 0.59).
+ */
+const anchorsGlbByCategory: Partial<Record<ProductCategory, Partial<Record<PrintArea, Anchor>>>> = {
+  kemeja: {
+    front_chest: { u: 0.5, v: 0.65, dir: 'front' },
+    left_chest: { u: 0.586, v: 0.74, dir: 'front' },
+    back_a3: { u: 0.5, v: 0.62, dir: 'back' },
+    left_sleeve: { u: 0.5, v: 0.72, dir: 'side' },
+  },
+}
 const anchorsPlaceholder: Record<PrintArea, Anchor> = {
   front_chest: { u: 0.5, v: 0.72, dir: 'front' },
   left_chest: { u: 0.66, v: 0.74, dir: 'front' },
@@ -37,7 +50,8 @@ const vOverride: Partial<Record<ProductCategory, number>> = { headwear: 0.5, pan
 const tops: ProductCategory[] = ['tshirt', 'polo', 'kemeja', 'hoodie', 'outerwear']
 /** Lebar acuan dalam cm. Atasan: lebar badan (flat lay). Lainnya: lebar bounding box tampak depan. */
 const refWidthCm: Record<ProductCategory, number> = {
-  tshirt: 56, polo: 52, kemeja: 56, hoodie: 60, outerwear: 60, pants: 50, headwear: 22, totebag: 38, tumbler: 11,
+  // kemeja: ujung bawah melengkung (shirttail) sehingga pita keliman terukur ±40 cm, bukan lebar badan penuh.
+  tshirt: 56, polo: 52, kemeja: 40, hoodie: 60, outerwear: 60, pants: 50, headwear: 22, totebag: 38, tumbler: 11,
 }
 
 function mainMesh(root: THREE.Object3D): THREE.Mesh | null {
@@ -78,7 +92,7 @@ export default function ArtworkTexture({ root, category, placeholder = false, ..
     const box = new THREE.Box3().setFromObject(root)
     const size = box.getSize(new THREE.Vector3())
     const center = box.getCenter(new THREE.Vector3())
-    const an = (placeholder ? anchorsPlaceholder : anchorsGlb)[a.area]
+    const an = placeholder ? anchorsPlaceholder[a.area] : anchorsGlbByCategory[category]?.[a.area] ?? anchorsGlb[a.area]
     // Proyeksi samping hanya untuk lengan atasan; produk lain tetap dari depan.
     const dir: Dir = an.dir === 'side' && !tops.includes(category) ? 'front' : an.dir
 
