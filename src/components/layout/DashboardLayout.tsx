@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { LogOut } from 'lucide-react'
 import NavLink from './NavLink'
-import ThemeToggle from './ThemeToggle'
 import Logo from './Logo'
 import { Ticker } from './Navbar'
 import { useAuthStore } from '@/stores/authStore'
@@ -42,7 +41,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       <div className="lg:grid lg:grid-cols-[16rem_1fr]">
       <aside className="border-b-2 bg-card lg:min-h-[calc(100vh-1.75rem)] lg:border-b-0 lg:border-r-2">
         <div className="p-4">
-          <div className="flex items-center justify-between"><Logo sub={false} /><ThemeToggle /></div>
+          <Logo sub={false} />
           <p className="mt-4 border border-border px-2 py-1.5 font-mono text-[10px] uppercase tracking-widest text-muted-foreground"><span className="text-primary">●</span> {user?.nama} · {user?.role}</p>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:overflow-visible" aria-label="Navigasi dashboard">

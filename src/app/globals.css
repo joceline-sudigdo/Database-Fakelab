@@ -3,99 +3,75 @@
 @tailwind utilities;
 
 /*
- * Gaya "workshop sablon": gelap pekat, merah tinta, biru stempel, krem kertas.
- * Sudut tajam, bayangan offset keras, label monospace kapital, judul condensed.
- * Mode gelap = tampilan utama; mode terang = versi kertas krem.
+ * Gaya streetwear store: dasar putih bersih, hitam pekat, merah logo.
+ * Tipografi grotesk tebal kapital (condensed); huruf gotik hanya untuk logo.
+ * Hanya satu tema (terang).
  */
 @layer base {
   :root {
-    --background: 43 24% 89%;        /* krem kertas */
-    --foreground: 0 0% 8%;
-    --card: 43 30% 94%;
-    --card-foreground: 0 0% 8%;
-    --popover: 43 30% 94%;
-    --popover-foreground: 0 0% 8%;
-    --primary: 3 80% 48%;            /* merah tinta */
-    --primary-foreground: 43 30% 96%;
-    --secondary: 226 78% 54%;        /* biru stempel */
+    --background: 0 0% 100%;
+    --foreground: 0 0% 4%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 4%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 4%;
+    --primary: 0 100% 45%;           /* merah logo (sedikit digelapkan agar terbaca di atas putih) */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 4%;            /* hitam */
     --secondary-foreground: 0 0% 100%;
-    --muted: 43 18% 84%;
-    --muted-foreground: 0 0% 32%;
-    --accent: 43 18% 82%;
-    --accent-foreground: 0 0% 8%;
-    --destructive: 3 80% 48%;
-    --destructive-foreground: 43 30% 96%;
+    --muted: 0 0% 95.5%;             /* abu kotak foto produk */
+    --muted-foreground: 0 0% 38%;
+    --accent: 0 0% 95.5%;
+    --accent-foreground: 0 0% 4%;
+    --destructive: 0 100% 42%;
+    --destructive-foreground: 0 0% 100%;
     --success: 142 64% 30%;
-    --warning: 30 92% 40%;
-    --border: 0 0% 12%;
-    --input: 0 0% 12%;
-    --ring: 3 80% 48%;
-    --hard-shadow: 0 0% 8%;
+    --warning: 30 92% 38%;
+    --border: 0 0% 88%;
+    --input: 0 0% 80%;
+    --ring: 0 0% 4%;
     --radius: 0rem;
   }
-  .dark {
-    --background: 0 0% 7.5%;         /* hitam workshop */
-    --foreground: 43 22% 90%;        /* krem */
-    --card: 0 0% 10.5%;
-    --card-foreground: 43 22% 90%;
-    --popover: 0 0% 10.5%;
-    --popover-foreground: 43 22% 90%;
-    --primary: 3 80% 50%;
-    --primary-foreground: 43 30% 96%;
-    --secondary: 226 78% 56%;
-    --secondary-foreground: 0 0% 100%;
-    --muted: 0 0% 13.5%;
-    --muted-foreground: 40 6% 62%;
-    --accent: 0 0% 16%;
-    --accent-foreground: 43 22% 90%;
-    --destructive: 3 80% 55%;
-    --destructive-foreground: 43 30% 96%;
-    --success: 142 55% 48%;
-    --warning: 38 92% 55%;
-    --border: 0 0% 22%;
-    --input: 0 0% 24%;
-    --ring: 3 80% 55%;
-    --hard-shadow: 0 0% 0%;
-  }
   * { @apply border-border; }
+  html { color-scheme: light; }
   body { @apply bg-background font-sans text-foreground antialiased; }
-  h1, h2, h3 { @apply font-display font-normal uppercase leading-[0.95] tracking-normal; }
-  h4 { @apply font-mono text-sm font-bold uppercase tracking-widest; }
+  h1, h2, h3 { @apply font-display font-extrabold uppercase leading-[0.92] tracking-tight; font-stretch: 78%; font-variation-settings: "wdth" 78; }
+  h4 { @apply text-xs font-bold uppercase tracking-[0.14em]; }
   ::selection { @apply bg-primary text-primary-foreground; }
 }
 
-/* Kelas pintas yang setara dengan varian komponen di components/ui. */
+/* Kelas pintas dipakai di seluruh halaman (nama dipertahankan agar semua view ikut berubah). */
 @layer components {
   .btn {
-    @apply inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap border-2 border-transparent px-4 py-2
-      font-mono text-xs font-bold uppercase tracking-widest ring-offset-background transition-[transform,box-shadow,background-color,color]
+    @apply inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap border border-transparent px-5
+      text-xs font-bold uppercase tracking-[0.14em] transition-colors
       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2
-      active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:pointer-events-none disabled:opacity-50;
+      disabled:pointer-events-none disabled:opacity-40;
   }
-  .btn-primary { @apply border-primary bg-primary text-primary-foreground shadow-hard hover:bg-primary/90; }
-  .btn-cream { @apply border-foreground bg-foreground text-background shadow-hard-red hover:bg-foreground/90; }
-  .btn-outline { @apply border-border bg-transparent text-foreground hover:border-foreground hover:bg-accent; }
-  .label-tech { @apply font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground; }
-  .panel { @apply border border-border bg-card text-card-foreground shadow-hard; }
-  .panel-red { @apply border-2 border-primary bg-card text-card-foreground shadow-hard; }
-  /* Judul bagian bernomor: "01 //" merah + label kanan. */
-  .section-no { @apply font-display text-3xl text-primary; }
-  /* Tag merah kecil, mis. "AKTIF", "BESTSELLER". */
-  .tag { @apply inline-flex items-center gap-1 bg-primary px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest text-primary-foreground; }
-  .tag-outline { @apply inline-flex items-center gap-1 border border-border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground; }
-  /* Stempel biru miring. */
-  .stamp { @apply inline-flex -rotate-2 items-center gap-2 border-2 border-white/80 bg-secondary px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-widest text-secondary-foreground shadow-hard; }
+  .btn-primary { @apply border-primary bg-primary text-primary-foreground hover:border-foreground hover:bg-foreground; }
+  /* Tombol hitam solid (dulu "cream"). */
+  .btn-cream { @apply border-foreground bg-foreground text-background hover:border-primary hover:bg-primary; }
+  .btn-outline { @apply border-foreground bg-transparent text-foreground hover:bg-foreground hover:text-background; }
+  .label-tech { @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground; }
+  .panel { @apply border border-border bg-card text-card-foreground; }
+  .panel-red { @apply border-2 border-primary bg-card text-card-foreground; }
+  .section-no { @apply font-display text-3xl font-extrabold text-primary; font-variation-settings: "wdth" 78; }
+  .tag { @apply inline-flex items-center gap-1 bg-foreground px-2 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-background; }
+  .tag-outline { @apply inline-flex items-center gap-1 border border-foreground/25 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground; }
+  /* Stempel ala logo: putih bergaris hitam di atas merah. */
+  .stamp { @apply inline-flex -rotate-2 items-center gap-2 border-2 border-foreground bg-primary px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-primary-foreground shadow-offset; }
+  /* Kata aksen: merah, font judul yang sama. Huruf gotik khusus untuk logo. */
   .accent-word { @apply text-primary; }
+  .link-underline { @apply underline decoration-1 underline-offset-4 hover:text-primary; }
 }
 
 @layer utilities {
   .marquee { animation: marquee 40s linear infinite; }
   @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-  /* Grid titik halus untuk latar viewer / hero. */
-  .bg-grid {
-    background-image: linear-gradient(hsl(var(--foreground) / 0.06) 1px, transparent 1px), linear-gradient(90deg, hsl(var(--foreground) / 0.06) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
+  /* Latar "kotak foto" abu-abu muda untuk ilustrasi produk. */
+  .bg-grid { background-color: hsl(var(--muted)); }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

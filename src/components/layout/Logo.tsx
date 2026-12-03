@@ -1,11 +1,14 @@
 import Link from 'next/link'
 
-/** Logo stempel merah miring + subjudul mono. */
-export default function Logo({ onClick, sub = true }: { onClick?: () => void; sub?: boolean }) {
+/** Logo: ikon huruf F gotik (public/logo-f.png) + tulisan FAKELAB huruf gotik. */
+export default function Logo({ onClick, sub = true, invert = false, className = '' }: {
+  onClick?: () => void; sub?: boolean; invert?: boolean; className?: string
+}) {
   return (
-    <Link href="/" onClick={onClick} className="flex items-center gap-3" aria-label="FAKELAB, beranda">
-      <span className="-rotate-3 border-2 border-foreground/90 bg-primary px-2 py-0.5 font-display text-2xl leading-none text-primary-foreground shadow-hard">FAKELAB</span>
-      {sub && <span className="hidden font-mono text-[9px] font-bold uppercase leading-tight tracking-[0.18em] text-foreground/80 sm:block">Sablon & apparel studio<br />// custom 3D lab</span>}
+    <Link href="/" onClick={onClick} className={`flex items-center gap-2.5 ${className}`} aria-label="FAKELAB, beranda">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logo-f.png" alt="" width={40} height={40} className="h-10 w-10 shrink-0" />
+      {sub && <span className={`font-gothic text-[1.7rem] leading-none ${invert ? 'text-background' : 'text-foreground'}`}>Fakelab</span>}
     </Link>
   )
 }
