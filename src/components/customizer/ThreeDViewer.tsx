@@ -9,9 +9,9 @@ import ApparelModel, { PlaceholderApparel } from './ApparelModel'
 import ArtworkTexture, { type ArtworkProps } from './ArtworkTexture'
 import ModelControls from './ModelControls'
 import { isLowPowerDevice, isWebGLAvailable } from '@/utils/webgl'
-import type { ProductCategory, ViewSide } from '@/types'
+import type { PrintArea, ProductCategory, ViewSide } from '@/types'
 
-export interface ViewerHandle { setView: (s: ViewSide) => void; exportPng: () => Promise<Blob | null> }
+export interface ViewerHandle { setView: (s: ViewSide) => void; focusArea: (a: PrintArea) => void; exportPng: () => Promise<Blob | null> }
 
 class Boundary extends Component<{ fallback: ReactNode; onError: () => void; children: ReactNode }, { err: boolean }> {
   state = { err: false }
@@ -54,6 +54,8 @@ const ThreeDViewer = forwardRef<ViewerHandle, Props>(function ThreeDViewer({ mod
   const goTo = (a: number) => { controls.current?.setAzimuthalAngle(a); controls.current?.update() }
   useImperativeHandle(ref, () => ({
     setView: (s) => goTo(s === 'front' ? 0 : Math.PI),
+    // Lengan kiri pemakai ada di sisi +X, jadi kamera diputar 90° ke kanan.
+    focusArea: (a) => goTo(a === 'back_a3' ? Math.PI : a === 'left_sleeve' && !usingPlaceholder ? Math.PI / 2 : 0),
     exportPng: () => new Promise((res) => {
       const b = bridge.current
       if (!b) return res(null)
@@ -87,7 +89,7 @@ const ThreeDViewer = forwardRef<ViewerHandle, Props>(function ThreeDViewer({ mod
               <ApparelModel url={modelUrl} color={color} onRoot={onRoot} />
             </Boundary>
           )}
-          {root && artwork && <ArtworkTexture root={root} category={category} {...artwork} />}
+          {root && artwork && <ArtworkTexture root={root} category={category} placeholder={usingPlaceholder} {...artwork} />}
           <ContactShadows position={[0, -1.05, 0]} opacity={0.4} scale={6} blur={2.4} far={2} />
         </Suspense>
         <OrbitControls ref={(c) => { controls.current = c as unknown as OrbitControlsImpl | null }} enablePan={false} enableDamping minDistance={2} maxDistance={7} autoRotate={auto} autoRotateSpeed={1.5} />

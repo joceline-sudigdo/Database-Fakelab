@@ -13,16 +13,25 @@ export default function ApparelModel({ url, color, onRoot }: Props) {
   const { root, materials } = useMemo(() => {
     const root = scene.clone(true)
     const materials: THREE.MeshStandardMaterial[] = []
+    const lights: THREE.Object3D[] = []
     root.traverse((o) => {
+      // Lampu/kamera bawaan file (mis. hasil TRELLIS) dibuang; pencahayaan diatur viewer.
+      if ((o as THREE.Light).isLight || (o as THREE.Camera).isCamera) { lights.push(o); return }
       const m = o as THREE.Mesh
       if (!m.isMesh) return
+      // GLB tanpa normal (mis. TRELLIS) tampil flat-shaded dan membuat DecalGeometry error: hitung normal halus.
+      if (!m.geometry.attributes.normal) { m.geometry = m.geometry.clone(); m.geometry.computeVertexNormals() }
       const mat = (m.material as THREE.MeshStandardMaterial).clone()
+      mat.flatShading = false
+      // Generator AI sering mengekspor metallic = 1 sehingga kain tampak gelap seperti logam.
+      mat.metalness = 0; mat.roughness = 0.9
       m.material = mat; m.castShadow = true; m.receiveShadow = true
       materials.push(mat)
     })
+    lights.forEach((l) => l.removeFromParent())
     const box = new THREE.Box3().setFromObject(root)
     const size = box.getSize(new THREE.Vector3())
-    root.scale.setScalar(2 / Math.max(size.x, size.y, size.z || 1))
+    root.scale.setScalar(1.7 / Math.max(size.x, size.y, size.z || 1)) // sedikit lebih kecil agar tidak tertutup tombol viewer
     box.setFromObject(root)
     root.position.sub(box.getCenter(new THREE.Vector3()))
     root.updateMatrixWorld(true)
