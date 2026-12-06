@@ -1,0 +1,159 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id
+  nama         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("customer")
+  aktif        Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  orders       Order[]
+}
+
+model Product {
+  id                   String     @id
+  nama                 String
+  kategori             String
+  deskripsi            String
+  hargaDasar           Int
+  minimalOrder         Int
+  estimasiProduksiHari Int
+  gambar               String
+  modelUrl             String
+  stok                 Int
+  stokMinimum          Int
+  stockLogs            StockLog[]
+}
+
+model StockLog {
+  id        String   @id
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  delta     Int
+  catatan   String
+  waktu     DateTime @default(now())
+
+  @@index([productId])
+}
+
+model Fabric {
+  id           String  @id
+  nama         String
+  tambahan     Int
+  deskripsi    String
+  kategoriJson String?
+}
+
+model PrintTechnique {
+  id           String  @id
+  nama         String
+  tambahan     Int
+  deskripsi    String
+  kategoriJson String?
+}
+
+model PrintSizeOption {
+  id       String @id
+  label    String
+  cm       String
+  tambahan Int
+}
+
+model DiscountTier {
+  id      Int     @id @default(autoincrement())
+  minQty  Int     @unique
+  persen  Int?
+  catatan String?
+}
+
+model StoreSetting {
+  id               Int @id @default(1)
+  biayaFilm        Int
+  gratisFilmMinQty Int
+  minimalOrder     Int
+}
+
+model PortfolioItem {
+  id       String  @id
+  judul    String
+  teknik   String
+  bahan    String
+  jumlah   Int
+  kategori String
+  warna    String
+  gambar   String?
+}
+
+model Order {
+  kode             String               @id
+  userId           String
+  user             User                 @relation(fields: [userId], references: [id])
+  customerNama     String
+  tanggal          DateTime             @default(now())
+  mode             String
+  status           String
+  alamatNama       String
+  alamatTelepon    String
+  alamatJalan      String
+  alamatKota       String
+  alamatKodePos    String
+  catatan          String               @default("")
+  estimasiTotal    Int
+  hargaFinal       Int?
+  catatanNego      String               @default("")
+  diverifikasiPada DateTime?
+  items            OrderItem[]
+  riwayat          OrderStatusHistory[]
+  bukti            PaymentProof?
+
+  @@index([userId])
+  @@index([status])
+}
+
+model OrderItem {
+  id           String @id
+  orderKode    String
+  order        Order  @relation(fields: [orderKode], references: [kode], onDelete: Cascade)
+  configJson   String
+  estimateJson String
+
+  @@index([orderKode])
+}
+
+model OrderStatusHistory {
+  id        Int      @id @default(autoincrement())
+  orderKode String
+  order     Order    @relation(fields: [orderKode], references: [kode], onDelete: Cascade)
+  status    String
+  waktu     DateTime @default(now())
+  catatan   String?
+
+  @@index([orderKode])
+}
+
+model PaymentProof {
+  id         Int      @id @default(autoincrement())
+  orderKode  String   @unique
+  order      Order    @relation(fields: [orderKode], references: [kode], onDelete: Cascade)
+  fileName   String
+  mime       String
+  uploadedAt DateTime @default(now())
+  dataUrl    String?
+  status     String   @default("menunggu")
+  alasan     String?
+}
+
+model Expense {
+  id        String @id
+  tanggal   String
+  deskripsi String
+  jumlah    Int
+}

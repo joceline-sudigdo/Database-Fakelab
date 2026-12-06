@@ -1,16 +1,39 @@
-import { mockRequest } from './api'
-import { db } from '@/mock/db'
+import { apiRequest } from './api'
 import { bumpLookups } from './lookupCache'
 import type { DiscountTier, Fabric, PrintSizeOption, PrintTechnique, StoreSettings } from '@/types'
 
 export const customizerService = {
-  options: () => mockRequest(() => ({
-    fabrics: db.fabrics.get(), techniques: db.techniques.get(), printSizes: db.printSizes.get(),
-    tiers: db.tiers.get(), settings: db.settings.get(),
-  })),
-  saveFabrics: (v: Fabric[]) => mockRequest(() => { db.fabrics.set(v); bumpLookups(); return true }),
-  saveTechniques: (v: PrintTechnique[]) => mockRequest(() => { db.techniques.set(v); bumpLookups(); return true }),
-  savePrintSizes: (v: PrintSizeOption[]) => mockRequest(() => { db.printSizes.set(v); bumpLookups(); return true }),
-  saveTiers: (v: DiscountTier[]) => mockRequest(() => { db.tiers.set(v); bumpLookups(); return true }),
-  saveSettings: (v: StoreSettings) => mockRequest(() => { db.settings.set(v); bumpLookups(); return true }),
+  options: () =>
+    apiRequest<{
+      fabrics: Fabric[]
+      techniques: PrintTechnique[]
+      printSizes: PrintSizeOption[]
+      tiers: DiscountTier[]
+      settings: StoreSettings
+    }>('/customizer/options'),
+  saveFabrics: async (v: Fabric[]) => {
+    await apiRequest('/customizer/fabrics', { method: 'PUT', body: JSON.stringify(v) })
+    bumpLookups()
+    return true
+  },
+  saveTechniques: async (v: PrintTechnique[]) => {
+    await apiRequest('/customizer/techniques', { method: 'PUT', body: JSON.stringify(v) })
+    bumpLookups()
+    return true
+  },
+  savePrintSizes: async (v: PrintSizeOption[]) => {
+    await apiRequest('/customizer/print-sizes', { method: 'PUT', body: JSON.stringify(v) })
+    bumpLookups()
+    return true
+  },
+  saveTiers: async (v: DiscountTier[]) => {
+    await apiRequest('/customizer/tiers', { method: 'PUT', body: JSON.stringify(v) })
+    bumpLookups()
+    return true
+  },
+  saveSettings: async (v: StoreSettings) => {
+    await apiRequest('/customizer/settings', { method: 'PUT', body: JSON.stringify(v) })
+    bumpLookups()
+    return true
+  },
 }

@@ -1,0 +1,24 @@
+import { prisma } from '@/lib/prisma'
+import { requireRole } from '@/lib/auth'
+import { fail, handleApiError, ok } from '@/lib/api-response'
+import { serializeOrder } from '@/lib/serializers'
+
+export async function PATCH(req: Request, { params }: { params: { kode: string } }) {
+  try {
+    await requireRole(['admin', 'owner'])
+    const body = await req.json()
+    const catatan = String(body?.catatan ?? '')
+
+    const existing = await prisma.order.findUnique({ where: { kode: params.kode } })
+    if (!existing) return fail('Pesanan tidak ditemukan.', 404)
+
+    const updated = await prisma.order.update({
+      where: { kode: params.kode },
+      data: { catatanNego: catatan },
+      include: { items: true, riwayat: true, bukti: true },
+    })
+    return ok(serializeOrder(updated))
+  } catch (err) {
+    return handleApiError(err)
+  }
+}

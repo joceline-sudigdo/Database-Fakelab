@@ -1,38 +1,33 @@
-import { ApiError, mockRequest } from './api'
-import { db } from '@/mock/db'
-import type { User, UserRec } from '@/types'
+import { apiRequest } from './api'
+import type { User } from '@/types'
 
-const pub = (u: UserRec): User => ({ id: u.id, nama: u.nama, email: u.email, role: u.role, aktif: u.aktif })
-
-// MOCK autentikasi — password disimpan di localStorage hanya untuk simulasi. Jangan dipakai di produksi.
 export const authService = {
-  login: (email: string, password: string) => mockRequest<User>(() => {
-    const u = db.users.get().find((x) => x.email.toLowerCase() === email.toLowerCase() && x.password === password)
-    if (!u) throw new ApiError('Email atau kata sandi salah.', 401)
-    if (!u.aktif) throw new ApiError('Akun dinonaktifkan. Hubungi pemilik.', 403)
-    return pub(u)
-  }),
-  register: (nama: string, email: string, password: string) => mockRequest<User>(() => {
-    const l = db.users.get()
-    if (l.some((x) => x.email.toLowerCase() === email.toLowerCase())) throw new ApiError('Email sudah terdaftar.', 409)
-    const u: UserRec = { id: 'u-' + crypto.randomUUID().slice(0, 8), nama, email, password, role: 'customer', aktif: true }
-    db.users.set([...l, u]); return pub(u)
-  }),
-  updateProfile: (id: string, nama: string) => mockRequest<User>(() => {
-    const l = db.users.get(); const u = l.find((x) => x.id === id)
-    if (!u) throw new ApiError('Akun tidak ditemukan.', 404)
-    u.nama = nama; db.users.set(l); return pub(u)
-  }),
-  listAdmins: () => mockRequest<User[]>(() => db.users.get().filter((u) => u.role === 'admin').map(pub)),
-  createAdmin: (nama: string, email: string, password: string) => mockRequest<User>(() => {
-    const l = db.users.get()
-    if (l.some((x) => x.email.toLowerCase() === email.toLowerCase())) throw new ApiError('Email sudah terdaftar.', 409)
-    const u: UserRec = { id: 'u-' + crypto.randomUUID().slice(0, 8), nama, email, password, role: 'admin', aktif: true }
-    db.users.set([...l, u]); return pub(u)
-  }),
-  setActive: (id: string, aktif: boolean) => mockRequest(() => {
-    const l = db.users.get(); const u = l.find((x) => x.id === id && x.role === 'admin')
-    if (!u) throw new ApiError('Akun admin tidak ditemukan.', 404)
-    u.aktif = aktif; db.users.set(l); return true
-  }),
+  login: (email: string, password: string) =>
+    apiRequest<User>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  register: (nama: string, email: string, password: string) =>
+    apiRequest<User>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ nama, email, password }),
+    }),
+  logout: () => apiRequest<{ ok: boolean }>('/auth/logout', { method: 'POST' }),
+  me: () => apiRequest<{ user: User | null }>('/auth/me'),
+  updateProfile: (_id: string, nama: string) =>
+    apiRequest<User>('/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify({ nama }),
+    }),
+  listAdmins: () => apiRequest<User[]>('/users/admins'),
+  createAdmin: (nama: string, email: string, password: string) =>
+    apiRequest<User>('/users/admins', {
+      method: 'POST',
+      body: JSON.stringify({ nama, email, password }),
+    }),
+  setActive: (id: string, aktif: boolean) =>
+    apiRequest<{ ok: boolean }>(`/users/admins/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ aktif }),
+    }).then(() => true),
 }
