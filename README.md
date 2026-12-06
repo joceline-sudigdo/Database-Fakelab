@@ -10,9 +10,10 @@ Zustand, React Hook Form + Zod. Data masih **mock di localStorage**; backend & P
 Butuh **Node.js 18.17 atau lebih baru** (disarankan Node 20 LTS) dan npm.
 
 ```powershell
-cd "D:\joceline\binus\sem 3\Database\FAKELAB-final\FAKELAB"
 npm install
-Copy-Item .env.example .env      # lalu isi NEXT_PUBLIC_WHATSAPP_NUMBER
+Copy-Item .env.example .env      # lalu isi DATABASE_URL & NEXT_PUBLIC_WHATSAPP_NUMBER
+npx prisma db push               # sinkronkan skema ke PostgreSQL
+npm run db:seed                  # isi data awal
 npm run dev                      # buka http://localhost:3000
 ```
 
@@ -24,6 +25,7 @@ Perintah lain:
 | `npm run build` | Cek TypeScript + build produksi |
 | `npm run start` | Menjalankan hasil build (jalankan `build` dulu) |
 | `npm run typecheck` | Cek TypeScript saja |
+| `npx prisma studio` | Buka antarmuka web untuk melihat & mengedit isi database PostgreSQL |
 
 ## Akun uji
 | Peran | Email | Kata sandi | Halaman awal |
