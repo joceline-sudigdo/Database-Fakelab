@@ -1,0 +1,7 @@
+source,kategori,sub_jenis,external_ref,url,judul,deskripsi,harga,terjual_total,rating_avg,jumlah_ulasan,tanggal_tayang,image_url,diambil_pada
+simulasi,tshirt,oversize,sim-ts-0001,,Kaos Oversize Cotton Combed 24s,"Bahan cotton combed 24s, sablon plastisol",85000,1rb+,4.8,350,2026-09-15,,2026-12-06
+simulasi,tshirt,regular,sim-ts-0002,,Kaos Polos Cotton 30s,Bahan cotton 30s,Rp45.000,1200,4.6,210,2026-08-01,,2026-12-06
+simulasi,tshirt,boxy,sim-ts-0003,,Kaos Boxy Heavyweight 16s,"Heavyweight 16s, sablon DTF",120000,"1,2rb",4.9,400,2026-10-01,,2026-12-06
+simulasi,tumbler,botol_olahraga,sim-tb-0001,,Tumbler Stainless 750ml,"Double wall, tutup ulir",95000,800,4.7,210,,,2026-12-06
+simulasi,tumbler,tutup_flip,sim-tb-0002,,Tumbler Flip 500ml,Tutup flip,60000,500,4.2,90,,,2026-12-06
+simulasi,topi,dad_hat,sim-hw-0001,,Topi Kategori Salah,Contoh baris yang ditolak,50000,10,4.0,5,,,2026-12-06

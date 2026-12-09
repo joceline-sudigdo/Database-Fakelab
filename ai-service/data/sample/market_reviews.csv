@@ -1,0 +1,12 @@
+external_ref,rating,teks,tanggal_ulasan,ada_foto_pembeli
+sim-ts-0001,5,"bahannya adem, sablonnya ga retak walau udah dicuci",2026-11-20,true
+sim-ts-0001,2,ukurannya lebih kecil dari size chart,2026-11-02,false
+sim-ts-0001,5,"mantap, pengiriman cepat, seller ramah",2026-11-03,false
+sim-ts-0001,5,"bahannya adem, sablonnya ga retak walau udah dicuci",2026-11-21,false
+sim-ts-0002,4,"jahitan rapi, tapi warnanya agak beda dari foto. wa 081234567890",2026-11-05,false
+sim-ts-0002,5,barang sesuai deskripsi kualitas oke banget,2026-11-06,false
+sim-ts-0003,5,barang sesuai deskripsi kualitas oke banget,2026-11-06,false
+sim-tb-0001,1,baru seminggu tutupnya bocor,2026-11-10,true
+sim-tb-0001,5,barang sesuai deskripsi kualitas oke banget,2026-11-06,false
+sim-tb-0002,4,dingin tahan 12 jam @budi99 udah coba,2026-11-12,false
+sim-tb-0002,9,rating tidak valid,2026-11-12,false
