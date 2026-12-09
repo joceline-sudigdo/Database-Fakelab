@@ -5,3 +5,22 @@ dist
 .env
 .env*.local
 *.tsbuildinfo
+Laporan/
+.claude
+
+# Python (ai-service)
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Data mentah & unggahan (jangan di-commit, lihat Panduan §2)
+data/raw/
+*.raw.csv
+uploads/
+
+# Lain-lain
+.DS_Store
+Thumbs.db
+coverage/

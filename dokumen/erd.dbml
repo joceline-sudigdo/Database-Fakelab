@@ -1,0 +1,767 @@
+// FAKELAB + Radar Tren Topi — tempel ke https://dbdiagram.io lalu Export PNG/PDF
+// Dihasilkan dari schema.sql (tabel & relasi). CHECK, fungsi, view, trigger: lihat schema.sql
+
+Enum "user_role" {
+  "customer"
+  "admin"
+  "owner"
+}
+
+Enum "order_mode" {
+  "langsung_bayar"
+  "mau_nawar"
+}
+
+Enum "order_status" {
+  "pending"
+  "perlu_klarifikasi"
+  "menunggu_pembayaran"
+  "menunggu_verifikasi"
+  "diproses"
+  "dikirim"
+  "selesai"
+  "dibatalkan"
+}
+
+Enum "view_side" {
+  "front"
+  "back"
+}
+
+Enum "print_area" {
+  "front_chest"
+  "left_chest"
+  "back_a3"
+  "left_sleeve"
+  "cap_front"
+  "cap_side"
+  "cap_back"
+  "bag_front"
+  "bag_back"
+  "wrap"
+  "one_side"
+}
+
+Enum "size_key" {
+  "S"
+  "M"
+  "L"
+  "XL"
+  "2XL"
+  "3XL"
+  "ALL"
+}
+
+Enum "proof_status" {
+  "menunggu"
+  "diterima"
+  "ditolak"
+}
+
+Enum "capability_type" {
+  "bahan"
+  "teknik_dekorasi"
+  "aksesori"
+  "mesin"
+}
+
+Enum "attribute_source" {
+  "vision"
+  "teks"
+  "manual"
+}
+
+Enum "price_class" {
+  "ekonomis"
+  "menengah"
+  "premium"
+}
+
+Enum "sentiment_label" {
+  "positif"
+  "negatif"
+  "netral"
+  "ambigu"
+}
+
+Enum "pipeline_mode" {
+  "full"
+  "watchlist"
+  "import"
+  "trends"
+}
+
+Enum "run_status" {
+  "berjalan"
+  "sukses"
+  "gagal"
+  "sebagian"
+}
+
+Enum "confidence_lvl" {
+  "data_belum_cukup"
+  "sedang"
+  "tinggi"
+}
+
+Enum "matrix_status" {
+  "rekomendasi_utama"
+  "warning_celah_perbaikan"
+  "niche_potensial"
+  "hindari"
+  "pantau"
+}
+
+Enum "rec_path" {
+  "siap_produksi"
+  "peluang_pasar"
+}
+
+Enum "warning_level" {
+  "tinggi"
+  "sedang"
+}
+
+Enum "chat_role" {
+  "user"
+  "assistant"
+}
+
+Table "users" {
+  "id" SERIAL [pk, increment]
+  "nama" VARCHAR(100) [not null]
+  "email" VARCHAR(150) [unique, not null]
+  "telepon" VARCHAR(20)
+  "password_hash" VARCHAR(255) [not null]
+  "role" user_role [not null, default: 'customer']
+  "aktif" BOOLEAN [not null, default: true]
+  "created_at" TIMESTAMPTZ [not null, default: `now()`]
+}
+
+Table "product_categories" {
+  "id" SERIAL [pk, increment]
+  "kode" VARCHAR(20) [unique, not null]
+  "nama" VARCHAR(50) [not null]
+}
+
+Table "products" {
+  "id" SERIAL [pk, increment]
+  "category_id" INT [not null]
+  "nama" VARCHAR(120) [not null]
+  "deskripsi" TEXT
+  "harga_dasar" INT [not null]
+  "minimal_order" INT [not null, default: 12]
+  "estimasi_produksi_hari" INT [not null, default: 14]
+  "gambar_url" VARCHAR(255)
+  "model_url" VARCHAR(255)
+  "stok" INT [not null, default: 0]
+  "stok_minimum" INT [not null, default: 0]
+  "aktif" BOOLEAN [not null, default: true]
+  "created_at" TIMESTAMPTZ [not null, default: `now()`]
+}
+
+Table "fabrics" {
+  "id" SERIAL [pk, increment]
+  "nama" VARCHAR(80) [unique, not null]
+  "tambahan" INT [not null, default: 0]
+  "deskripsi" TEXT
+  "aktif" BOOLEAN [not null, default: true]
+}
+
+Table "fabric_categories" {
+  "fabric_id" INT [not null]
+  "category_id" INT [not null]
+
+  Indexes {
+    (fabric_id, category_id) [pk]
+  }
+}
+
+Table "print_techniques" {
+  "id" SERIAL [pk, increment]
+  "nama" VARCHAR(80) [unique, not null]
+  "tambahan" INT [not null, default: 0]
+  "deskripsi" TEXT
+  "aktif" BOOLEAN [not null, default: true]
+}
+
+Table "technique_categories" {
+  "technique_id" INT [not null]
+  "category_id" INT [not null]
+
+  Indexes {
+    (technique_id, category_id) [pk]
+  }
+}
+
+Table "print_sizes" {
+  "kode" VARCHAR(10) [pk]
+  "label" VARCHAR(20) [not null]
+  "dimensi" VARCHAR(30) [not null]
+  "tambahan" INT [not null, default: 0]
+}
+
+Table "discount_tiers" {
+  "id" SERIAL [pk, increment]
+  "min_qty" INT [unique, not null]
+  "persen" NUMERIC(5,2)
+  "catatan" VARCHAR(255)
+}
+
+Table "store_settings" {
+  "key" VARCHAR(50) [pk]
+  "value" VARCHAR(255) [not null]
+  "updated_at" TIMESTAMPTZ [not null, default: `now()`]
+}
+
+Table "orders" {
+  "id" SERIAL [pk, increment]
+  "kode" VARCHAR(20) [unique, not null]
+  "user_id" INT [not null]
+  "mode" order_mode [not null]
+  "status" order_status [not null, default: 'pending']
+  "catatan" TEXT
+  "estimasi_total" INT [not null]
+  "harga_final" INT
+  "catatan_nego" TEXT
+  "penerima_nama" VARCHAR(100) [not null]
+  "penerima_telepon" VARCHAR(20) [not null]
+  "alamat" TEXT [not null]
+  "kota" VARCHAR(60) [not null]
+  "kode_pos" VARCHAR(10) [not null]
+  "created_at" TIMESTAMPTZ [not null, default: `now()`]
+  "updated_at" TIMESTAMPTZ [not null, default: `now()`]
+
+  Indexes {
+    user_id [name: "idx_orders_user"]
+    status [name: "idx_orders_status"]
+  }
+}
+
+Table "order_items" {
+  "id" SERIAL [pk, increment]
+  "order_id" INT [not null]
+  "product_id" INT [not null]
+  "fabric_id" INT [not null]
+  "technique_id" INT [not null]
+  "print_size_kode" VARCHAR(10) [not null]
+  "print_area" print_area [not null]
+  "side" view_side [not null, default: 'front']
+  "warna_kain" CHAR(7) [not null]
+  "artwork_url" VARCHAR(255)
+  "artwork_transform" JSONB [not null, default: '{"x":0,"y":0,"scale":1}']
+  "unit_price" INT [not null]
+  "quantity" INT [not null]
+  "discount_percent" NUMERIC(5,2) [not null, default: 0]
+  "film_fee" INT [not null, default: 0]
+  "subtotal" INT [not null]
+  "price_snapshot" JSONB [not null]
+
+  Indexes {
+    order_id [name: "idx_order_items_order"]
+  }
+}
+
+Table "order_item_sizes" {
+  "order_item_id" INT [not null]
+  "size" size_key [not null]
+  "qty" INT [not null]
+
+  Indexes {
+    (order_item_id, size) [pk]
+  }
+}
+
+Table "order_status_history" {
+  "id" SERIAL [pk, increment]
+  "order_id" INT [not null]
+  "status" order_status [not null]
+  "catatan" TEXT
+  "changed_by" INT
+  "waktu" TIMESTAMPTZ [not null, default: `now()`]
+
+  Indexes {
+    order_id [name: "idx_status_history_order"]
+  }
+}
+
+Table "payment_proofs" {
+  "id" SERIAL [pk, increment]
+  "order_id" INT [not null]
+  "file_url" VARCHAR(255) [not null]
+  "file_name" VARCHAR(150) [not null]
+  "mime" VARCHAR(50) [not null]
+  "status" proof_status [not null, default: 'menunggu']
+  "alasan" TEXT
+  "uploaded_at" TIMESTAMPTZ [not null, default: `now()`]
+  "verified_by" INT
+  "verified_at" TIMESTAMPTZ
+
+  Indexes {
+    order_id [name: "idx_payment_order"]
+  }
+}
+
+Table "stock_logs" {
+  "id" SERIAL [pk, increment]
+  "product_id" INT [not null]
+  "delta" INT [not null]
+  "catatan" VARCHAR(255)
+  "order_id" INT
+  "user_id" INT
+  "waktu" TIMESTAMPTZ [not null, default: `now()`]
+}
+
+Table "expenses" {
+  "id" SERIAL [pk, increment]
+  "tanggal" DATE [not null]
+  "deskripsi" VARCHAR(255) [not null]
+  "jumlah" INT [not null]
+  "created_by" INT
+  "created_at" TIMESTAMPTZ [not null, default: `now()`]
+}
+
+Table "portfolio_items" {
+  "id" SERIAL [pk, increment]
+  "judul" VARCHAR(120) [not null]
+  "category_id" INT [not null]
+  "technique_id" INT
+  "fabric_id" INT
+  "jumlah" INT [not null]
+  "warna" CHAR(7)
+  "gambar_url" VARCHAR(255)
+  "created_at" TIMESTAMPTZ [not null, default: `now()`]
+}
+
+Table "attribute_defs" {
+  "id" SERIAL [pk, increment]
+  "category_id" INT [not null]
+  "kode" VARCHAR(30) [not null]
+  "label" VARCHAR(60) [not null]
+  "sumber" attribute_source [not null]
+  "capability_tipe" capability_type
+  "nilai_contoh" "TEXT[]" [not null, default: '{}']
+
+  Indexes {
+    (category_id, kode) [unique]
+  }
+}
+
+Table "aspect_defs" {
+  "id" SERIAL [pk, increment]
+  "category_id" INT [not null]
+  "kode" VARCHAR(30) [not null]
+  "label" VARCHAR(60) [not null]
+
+  Indexes {
+    (category_id, kode) [unique]
+  }
+}
+
+Table "production_capabilities" {
+  "id" SERIAL [pk, increment]
+  "category_id" INT
+  "tipe" capability_type [not null]
+  "nama" VARCHAR(80) [not null]
+  "tersedia" BOOLEAN [not null, default: true]
+  "fabric_id" INT
+  "technique_id" INT
+  "catatan" VARCHAR(255)
+  "updated_at" TIMESTAMPTZ [not null, default: `now()`]
+
+  Indexes {
+    (category_id, tipe, nama) [unique]
+  }
+}
+
+Table "market_sources" {
+  "id" SERIAL [pk, increment]
+  "kode" VARCHAR(30) [unique, not null]
+  "nama" VARCHAR(80) [not null]
+  "jenis" VARCHAR(30) [not null]
+}
+
+Table "market_products" {
+  "id" SERIAL [pk, increment]
+  "source_id" INT [not null]
+  "category_id" INT [not null]
+  "external_ref" VARCHAR(50) [not null]
+  "url" VARCHAR(500)
+  "judul" VARCHAR(255) [not null]
+  "deskripsi" TEXT
+  "sub_jenis" VARCHAR(40)
+  "harga" INT [not null]
+  "kelas_harga" price_class
+  "terjual_total" INT [not null, default: 0]
+  "terjual_perkiraan" BOOLEAN [not null, default: false]
+  "rating_avg" NUMERIC(2,1)
+  "jumlah_ulasan" INT [not null, default: 0]
+  "tanggal_tayang" DATE
+  "image_url" VARCHAR(500)
+  "is_watchlist" BOOLEAN [not null, default: false]
+  "first_seen_at" TIMESTAMPTZ [not null, default: `now()`]
+  "last_seen_at" TIMESTAMPTZ [not null, default: `now()`]
+
+  Indexes {
+    (source_id, external_ref) [unique]
+    (category_id, kelas_harga) [name: "idx_market_products_cat_class"]
+  }
+}
+
+Table "pipeline_runs" {
+  "id" SERIAL [pk, increment]
+  "mode" pipeline_mode [not null]
+  "category_id" INT
+  "status" run_status [not null, default: 'berjalan']
+  "triggered_by" INT
+  "started_at" TIMESTAMPTZ [not null, default: `now()`]
+  "finished_at" TIMESTAMPTZ
+  "jumlah_produk" INT [not null, default: 0]
+  "jumlah_ulasan" INT [not null, default: 0]
+  "api_calls" INT [not null, default: 0]
+  "model_version" VARCHAR(60)
+  "error_log" TEXT
+}
+
+Table "market_snapshots" {
+  "id" SERIAL [pk, increment]
+  "market_product_id" INT [not null]
+  "run_id" INT
+  "captured_at" TIMESTAMPTZ [not null, default: `now()`]
+  "harga" INT [not null]
+  "terjual_total" INT [not null]
+  "rating_avg" NUMERIC(2,1)
+  "jumlah_ulasan" INT
+
+  Indexes {
+    (market_product_id, captured_at) [unique]
+  }
+}
+
+Table "market_reviews" {
+  "id" SERIAL [pk, increment]
+  "market_product_id" INT [not null]
+  "rating" SMALLINT [not null]
+  "teks" TEXT [not null]
+  "text_hash" CHAR(64) [not null]
+  "tanggal_ulasan" DATE
+  "ada_foto_pembeli" BOOLEAN [not null, default: false]
+  "is_meaningful" BOOLEAN
+  "is_duplicate_suspect" BOOLEAN [not null, default: false]
+  "is_sarcasm_suspect" BOOLEAN [not null, default: false]
+  "processed_at" TIMESTAMPTZ
+
+  Indexes {
+    (market_product_id, text_hash) [unique]
+    market_product_id [name: "idx_reviews_product"]
+  }
+}
+
+Table "market_product_attributes" {
+  "market_product_id" INT [not null]
+  "attribute_def_id" INT [not null]
+  "nilai" VARCHAR(80) [not null]
+  "sumber" attribute_source [not null]
+  "confidence" NUMERIC(3,2)
+  "model_version" VARCHAR(60) [not null]
+  "extracted_at" TIMESTAMPTZ [not null, default: `now()`]
+  "verified_by_human" BOOLEAN [not null, default: false]
+
+  Indexes {
+    (market_product_id, attribute_def_id) [pk]
+  }
+}
+
+Table "review_aspects" {
+  "id" SERIAL [pk, increment]
+  "review_id" INT [not null]
+  "aspect_def_id" INT [not null]
+  "sentimen" sentiment_label [not null]
+  "bukti" VARCHAR(255)
+  "model_version" VARCHAR(60) [not null]
+  "labeled_at" TIMESTAMPTZ [not null, default: `now()`]
+
+  Indexes {
+    (review_id, aspect_def_id, model_version) [unique]
+    (aspect_def_id, sentimen) [name: "idx_review_aspects_aspek"]
+  }
+}
+
+Table "human_labels" {
+  "id" SERIAL [pk, increment]
+  "review_id" INT [not null]
+  "annotator_id" INT [not null]
+  "aspect_def_id" INT [not null]
+  "sentimen" sentiment_label [not null]
+  "created_at" TIMESTAMPTZ [not null, default: `now()`]
+
+  Indexes {
+    (review_id, annotator_id, aspect_def_id) [unique]
+  }
+}
+
+Table "spec_aggregates" {
+  "id" SERIAL [pk, increment]
+  "run_id" INT [not null]
+  "category_id" INT [not null]
+  "kelas_harga" price_class [not null]
+  "attribute_def_id" INT
+  "nilai" VARCHAR(160) [not null]
+  "jumlah_produk" INT [not null]
+  "rata2_jual_bulanan" NUMERIC(10,2) [not null]
+  "skor_permintaan" NUMERIC(6,3) [not null]
+  "ulasan_bermakna" INT [not null]
+  "aspek_terburuk_id" INT
+  "rasio_keluhan" NUMERIC(5,2)
+  "wilson_lower" NUMERIC(5,2)
+  "keyakinan" confidence_lvl [not null]
+  "polarisasi" BOOLEAN [not null, default: false]
+  "status_matriks" matrix_status [not null]
+  "detail_aspek" JSONB [not null, default: '{}']
+
+  Indexes {
+    (run_id, category_id, kelas_harga, attribute_def_id, nilai) [unique]
+  }
+}
+
+Table "recommendation_requests" {
+  "id" SERIAL [pk, increment]
+  "requested_by" INT [not null]
+  "category_id" INT [not null]
+  "aggregate_run_id" INT
+  "harga_min" INT [not null]
+  "harga_max" INT [not null]
+  "target_pasar" VARCHAR(255) [not null]
+  "sub_jenis" "VARCHAR(40)[]" [not null, default: '{}']
+  "kelas_harga" price_class
+  "capability_snapshot" JSONB [not null]
+  "llm_used" BOOLEAN [not null, default: true]
+  "created_at" TIMESTAMPTZ [not null, default: `now()`]
+}
+
+Table "recommendations" {
+  "id" SERIAL [pk, increment]
+  "request_id" INT [not null]
+  "jalur" rec_path [not null]
+  "peringkat" SMALLINT [not null]
+  "status_matriks" matrix_status [not null]
+  "keyakinan" confidence_lvl [not null]
+  "spesifikasi" JSONB [not null]
+  "skor_permintaan" NUMERIC(6,3) [not null]
+  "rasio_keluhan" NUMERIC(5,2)
+  "wilson_lower" NUMERIC(5,2)
+  "narasi" TEXT [not null]
+  "poin_disukai" "TEXT[]" [not null, default: '{}']
+  "kekurangan_kapasitas" "TEXT[]" [not null, default: '{}']
+  "estimasi_hpp" INT
+  "prompt_visual" TEXT
+  "feedback_skor" SMALLINT
+  "feedback_komentar" TEXT
+
+  Indexes {
+    (request_id, jalur, peringkat) [unique]
+  }
+}
+
+Table "recommendation_warnings" {
+  "id" SERIAL [pk, increment]
+  "recommendation_id" INT [not null]
+  "aspect_def_id" INT [not null]
+  "level" warning_level [not null]
+  "persen_keluhan" NUMERIC(5,2) [not null]
+  "jumlah_ulasan" INT [not null]
+  "risiko_qc" BOOLEAN [not null, default: false]
+  "pesan" TEXT [not null]
+  "saran" TEXT [not null]
+}
+
+Table "recommendation_evidence" {
+  "recommendation_id" INT [not null]
+  "market_product_id" INT [not null]
+  "atribut_cocok" SMALLINT [not null]
+
+  Indexes {
+    (recommendation_id, market_product_id) [pk]
+  }
+}
+
+Table "chat_messages" {
+  "id" SERIAL [pk, increment]
+  "request_id" INT [not null]
+  "role" chat_role [not null]
+  "konten" TEXT [not null]
+  "created_at" TIMESTAMPTZ [not null, default: `now()`]
+}
+
+Table "trend_points" {
+  "keyword" VARCHAR(60) [not null]
+  "geo" VARCHAR(10) [not null, default: 'ID']
+  "tanggal" DATE [not null]
+  "category_id" INT
+  "nilai" SMALLINT [not null]
+
+  Indexes {
+    (keyword, geo, tanggal) [pk]
+  }
+}
+
+Table "ai_settings" {
+  "key" VARCHAR(50) [pk]
+  "value" VARCHAR(100) [not null]
+  "keterangan" VARCHAR(255)
+}
+
+Ref:"product_categories"."id" < "products"."category_id"
+
+Ref:"fabrics"."id" < "fabric_categories"."fabric_id" [delete: cascade]
+
+Ref:"product_categories"."id" < "fabric_categories"."category_id" [delete: cascade]
+
+Ref:"print_techniques"."id" < "technique_categories"."technique_id" [delete: cascade]
+
+Ref:"product_categories"."id" < "technique_categories"."category_id" [delete: cascade]
+
+Ref:"users"."id" < "orders"."user_id"
+
+Ref:"orders"."id" < "order_items"."order_id" [delete: cascade]
+
+Ref:"products"."id" < "order_items"."product_id"
+
+Ref:"fabrics"."id" < "order_items"."fabric_id"
+
+Ref:"print_techniques"."id" < "order_items"."technique_id"
+
+Ref:"print_sizes"."kode" < "order_items"."print_size_kode"
+
+Ref:"order_items"."id" < "order_item_sizes"."order_item_id" [delete: cascade]
+
+Ref:"orders"."id" < "order_status_history"."order_id" [delete: cascade]
+
+Ref:"users"."id" < "order_status_history"."changed_by"
+
+Ref:"orders"."id" < "payment_proofs"."order_id" [delete: cascade]
+
+Ref:"users"."id" < "payment_proofs"."verified_by"
+
+Ref:"products"."id" < "stock_logs"."product_id"
+
+Ref:"orders"."id" < "stock_logs"."order_id"
+
+Ref:"users"."id" < "stock_logs"."user_id"
+
+Ref:"users"."id" < "expenses"."created_by"
+
+Ref:"product_categories"."id" < "portfolio_items"."category_id"
+
+Ref:"print_techniques"."id" < "portfolio_items"."technique_id"
+
+Ref:"fabrics"."id" < "portfolio_items"."fabric_id"
+
+Ref:"product_categories"."id" < "attribute_defs"."category_id" [delete: cascade]
+
+Ref:"product_categories"."id" < "aspect_defs"."category_id" [delete: cascade]
+
+Ref:"product_categories"."id" < "production_capabilities"."category_id" [delete: cascade]
+
+Ref:"fabrics"."id" < "production_capabilities"."fabric_id"
+
+Ref:"print_techniques"."id" < "production_capabilities"."technique_id"
+
+Ref:"market_sources"."id" < "market_products"."source_id"
+
+Ref:"product_categories"."id" < "market_products"."category_id"
+
+Ref:"product_categories"."id" < "pipeline_runs"."category_id"
+
+Ref:"users"."id" < "pipeline_runs"."triggered_by"
+
+Ref:"market_products"."id" < "market_snapshots"."market_product_id" [delete: cascade]
+
+Ref:"pipeline_runs"."id" < "market_snapshots"."run_id" [delete: set null]
+
+Ref:"market_products"."id" < "market_reviews"."market_product_id" [delete: cascade]
+
+Ref:"market_products"."id" < "market_product_attributes"."market_product_id" [delete: cascade]
+
+Ref:"attribute_defs"."id" < "market_product_attributes"."attribute_def_id"
+
+Ref:"market_reviews"."id" < "review_aspects"."review_id" [delete: cascade]
+
+Ref:"aspect_defs"."id" < "review_aspects"."aspect_def_id"
+
+Ref:"market_reviews"."id" < "human_labels"."review_id" [delete: cascade]
+
+Ref:"users"."id" < "human_labels"."annotator_id"
+
+Ref:"aspect_defs"."id" < "human_labels"."aspect_def_id"
+
+Ref:"pipeline_runs"."id" < "spec_aggregates"."run_id" [delete: cascade]
+
+Ref:"product_categories"."id" < "spec_aggregates"."category_id"
+
+Ref:"attribute_defs"."id" < "spec_aggregates"."attribute_def_id"
+
+Ref:"aspect_defs"."id" < "spec_aggregates"."aspek_terburuk_id"
+
+Ref:"users"."id" < "recommendation_requests"."requested_by"
+
+Ref:"product_categories"."id" < "recommendation_requests"."category_id"
+
+Ref:"pipeline_runs"."id" < "recommendation_requests"."aggregate_run_id"
+
+Ref:"recommendation_requests"."id" < "recommendations"."request_id" [delete: cascade]
+
+Ref:"recommendations"."id" < "recommendation_warnings"."recommendation_id" [delete: cascade]
+
+Ref:"aspect_defs"."id" < "recommendation_warnings"."aspect_def_id"
+
+Ref:"recommendations"."id" < "recommendation_evidence"."recommendation_id" [delete: cascade]
+
+Ref:"market_products"."id" < "recommendation_evidence"."market_product_id"
+
+Ref:"recommendation_requests"."id" < "chat_messages"."request_id" [delete: cascade]
+
+Ref:"product_categories"."id" < "trend_points"."category_id"
+
+TableGroup website {
+  users
+  product_categories
+  products
+  fabrics
+  fabric_categories
+  print_techniques
+  technique_categories
+  print_sizes
+  discount_tiers
+  store_settings
+  orders
+  order_items
+  order_item_sizes
+  order_status_history
+  payment_proofs
+  stock_logs
+  expenses
+  portfolio_items
+}
+
+TableGroup lampiran_modul_ai {
+  attribute_defs
+  aspect_defs
+  production_capabilities
+  market_sources
+  market_products
+  market_snapshots
+  market_reviews
+  market_product_attributes
+  review_aspects
+  human_labels
+  pipeline_runs
+  spec_aggregates
+  recommendation_requests
+  recommendations
+  recommendation_warnings
+  recommendation_evidence
+  chat_messages
+  trend_points
+  ai_settings
+}
