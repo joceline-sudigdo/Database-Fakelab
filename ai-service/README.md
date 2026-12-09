@@ -33,7 +33,7 @@ python -m pipeline import --products data/sample/market_products.csv --reviews d
 | Path | Isi |
 |---|---|
 | `app/config.py` | Baca `.env` |
-| `app/gemini.py` | `generate_json()` — output JSON tervalidasi Pydantic, retry 2×, hitung `api_calls` |
+| `app/gemini.py` | `generate_json(..., purpose="pipeline"\|"narasi")` — pipeline pakai Flash-Lite (15 RPM/500 RPD), narasi & chat pakai Flash (5 RPM/20 RPD); jeda otomatis sesuai RPM, berhenti sebelum RPD habis, retry hanya untuk 429/5xx |
 | `app/main.py` | FastAPI: `/health`, `/internal/ping` (butuh token) |
 | `pipeline/importer.py` | C2: validasi kolom/kategori, parsing angka (`Rp85.000`, `1,2rb+`), anonimisasi, `text_hash` |
 | `pipeline/cleaning.py` | C3: duplikat, ulasan tanpa makna, kelas harga per kategori, laporan kelengkapan |
