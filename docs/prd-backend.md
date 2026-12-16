@@ -305,13 +305,13 @@ CRUD `/admin/products`, `/admin/fabrics` (+ kategori), `/admin/techniques` (+ ka
 ## 11. Seed
 
 `npm run db:seed` (koneksi `DIRECT_URL`, idempoten dengan `ON CONFLICT DO NOTHING`):
-1. Produk, kain, teknik, relasi kategori, portofolio dari `src/mock/data.ts` (salin datanya ke `server/seed/`; jangan import file FE).
+1. **Katalog dan stok sudah diisi oleh [`database/seed_stok.sql`](../database/seed_stok.sql)** (dijalankan role C setelah `schema.sql` + `supabase_setup.sql`): 9 produk, 26 kain, 7 teknik + relasi kategori, 992 bahan dasar (produk × kain × 8 warna palet customizer × ukuran S–3XL atau ALL), resep `product_bom`/`technique_bom`, dan stok awal. **Seed backend jangan menyisipkan ulang produk/kain/teknik/bahan**; cari berdasarkan `nama` (produk, kain, teknik) atau `kode` (bahan) bila butuh id-nya.
 2. Akun uji: `customer@fakelab.test`, `admin@fakelab.test`, `owner@fakelab.test`. Password uji diambil dari env `SEED_PASSWORD` (jangan ditulis di repo).
-3. **Bahan dasar** (`kelompok = 'bahan_dasar'`) minimal untuk produk demo: kaos × kain utama × warna hitam/putih (`#000000`, `#FFFFFF`) × ukuran S–XL, plus 1 pembelian awal agar stok tidak nol. Tanpa ini setiap pesanan gagal diproses dengan `BAHAN_DASAR_BELUM_TERDAFTAR`.
-4. Resep: `product_bom` kaos → `PKT-KEMAS-STD` 1/pcs; `technique_bom` plastisol × A3/A4/A5/LOGO → tinta (25/15/10/5 gram).
+3. Portofolio dari `src/mock/data.ts` (salin datanya ke `server/seed/`; jangan import file FE).
+4. Warna kain yang dikirim FE harus salah satu dari 8 swatch `FabricColorSelector.tsx`; warna lain tidak punya bahan dasar → `BAHAN_DASAR_BELUM_TERDAFTAR` (atau set `orders.bahan_khusus = true` untuk pesanan kain khusus).
 5. Jangan mengubah 3 kanal contoh; owner menggantinya lewat halaman Pengaturan pembayaran.
 
-Reset DB lokal (`npm run db:reset`): jalankan `database/schema.sql` lalu seed. **Jangan pernah dijalankan ke Supabase production setelah ada data asli.**
+Reset DB lokal (`npm run db:reset`): jalankan `database/schema.sql`, `database/seed_stok.sql`, lalu seed backend. **Jangan pernah dijalankan ke Supabase production setelah ada data asli.**
 
 ## 12. Deploy (Vercel)
 
