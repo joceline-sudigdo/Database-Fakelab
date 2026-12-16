@@ -2,6 +2,7 @@ import { apiFetch, ApiError } from './api'
 import { orderService } from './order.service'
 import { paymentService } from './payment.service'
 import { catalogService } from './catalog.service'
+import { stockApi } from './stock.api'
 import { jktDate } from '@/utils/format'
 import type { Expense, Order, Product, ProductCategory } from '@/types'
 
@@ -47,28 +48,30 @@ export const dashboardService = {
   },
 
   admin: async () => {
-    const [l, queue, stockData] = await Promise.all([
+    const [l, payments, materials] = await Promise.all([
       orderService.list(),
-      apiFetch<Array<{ payment_id: number }>>('/admin/payments/queue'),
-      apiFetch<{ low_stock: Array<{ id: number; nama: string; available: number; stok_minimum: number }> }>('/admin/stock'),
+      paymentService.list().catch(() => []),
+      stockApi.materials().catch(() => []),
     ])
-    const stokRendah: Product[] = (stockData.low_stock ?? []).map((m) => ({
-      id: String(m.id),
-      nama: m.nama,
-      kategori: 'tshirt',
-      deskripsi: '',
-      hargaDasar: 0,
-      minimalOrder: 1,
-      estimasiProduksiHari: 0,
-      gambar: '',
-      modelUrl: '',
-      stok: m.available,
-      stokMinimum: m.stok_minimum,
-    }))
+    const stokRendah: Product[] = materials
+      .filter((m) => m.status === 'menipis' || m.status === 'habis')
+      .map((m) => ({
+        id: String(m.id),
+        nama: m.nama,
+        kategori: 'tshirt',
+        deskripsi: '',
+        hargaDasar: 0,
+        minimalOrder: 1,
+        estimasiProduksiHari: 0,
+        gambar: '',
+        modelUrl: '',
+        stok: m.available,
+        stokMinimum: m.stokMinimum,
+      }))
     return {
       pending: count(l, 'pending'),
       klarifikasi: count(l, 'perlu_klarifikasi'),
-      verifikasi: queue.length,
+      verifikasi: payments.filter((p) => p.status === 'menunggu').length,
       diproses: count(l, 'diproses'),
       dikirim: count(l, 'dikirim'),
       stokRendah,

@@ -170,42 +170,6 @@ router.get('/portfolio', async (_req, res, next) => {
   }
 })
 
-router.get('/payment-accounts', async (_req, res, next) => {
-  try {
-    const [accounts, settings] = await Promise.all([
-      prisma.payment_accounts.findMany({
-        where: { aktif: true },
-        orderBy: [{ urutan: 'asc' }, { id: 'asc' }],
-      }),
-      getStoreSettingsMap(),
-    ])
-    res.json({
-      data: {
-        accounts: accounts.map((a) => ({
-          id: a.id,
-          metode: a.metode,
-          nama: a.nama,
-          nomor: a.nomor,
-          atas_nama: a.atas_nama,
-          gambar_url: a.gambar_url,
-          has_dynamic_qris: Boolean(a.qris_payload),
-          urutan: a.urutan,
-        })),
-        settings: {
-          batas_bayar_jam: settings.batas_bayar_jam,
-          dp_persen: settings.dp_persen,
-          minimal_dp: settings.minimal_dp,
-          pelunasan_hari: settings.pelunasan_hari,
-          kode_unik_maks: settings.kode_unik_maks,
-          maks_perpanjang: settings.maks_perpanjang,
-        },
-      },
-    })
-  } catch (err) {
-    next(err)
-  }
-})
-
 router.post('/pricing/quote', async (req, res, next) => {
   try {
     const body = quoteSchema.parse(req.body)

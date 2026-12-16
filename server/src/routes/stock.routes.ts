@@ -1,530 +1,338 @@
+// Modul stok bahan + resep/BOM (role C). Kontrak: docs/prd-backend.md §9.4 (panel bahan) dan §9.6.
+// Stok TIDAK pernah di-UPDATE langsung: hanya lewat pembelian (trigger), fn_adjust_stock, atau trigger status pesanan.
 import { Router } from 'express'
+import { Prisma } from '@prisma/client'
 import { z } from 'zod'
-import { material_group, material_unit } from '@prisma/client'
-import { prisma } from '../lib/prisma'
 import { AppError } from '../lib/errors'
-import { toPrismaSize, fromPrismaSize } from '../lib/sizeKey'
-import type { ApiSizeKey } from '../lib/pricing'
+import { h, intParam, q, read, withActor, type Row } from '../lib/db'
 import { requireRole } from '../middleware/auth'
 
-const router = Router()
-router.use(requireRole('admin', 'owner'))
+const GROUPS = ['bahan_dasar', 'tinta', 'film', 'kemasan', 'aksesori', 'paket'] as const
+const UNITS = ['pcs', 'gram', 'meter', 'lembar', 'ml'] as const
+const SIZES = ['S', 'M', 'L', 'XL', '2XL', '3XL', 'ALL'] as const
+const MOVES = ['reservasi', 'lepas_reservasi', 'pemakaian', 'pembelian', 'penyesuaian'] as const
 
-const sizeKeyInput = z.enum(['S', 'M', 'L', 'XL', '2XL', '3XL', 'ALL'])
+const MATERIAL_COLS = Prisma.sql`
+  m.id, m.kode, m.nama, m.kelompok::text AS kelompok, m.satuan::text AS satuan, m.product_id, m.fabric_id,
+  m.warna, m.size::text AS size, m.on_hand::float8 AS on_hand, m.reserved::float8 AS reserved,
+  (m.on_hand - m.reserved)::float8 AS available, m.stok_minimum::float8 AS stok_minimum,
+  m.harga_beli_terakhir, m.aktif,
+  CASE WHEN m.kelompok = 'paket' THEN NULL
+       WHEN m.on_hand - m.reserved <= 0 THEN 'habis'
+       WHEN m.on_hand - m.reserved < m.stok_minimum THEN 'menipis' ELSE 'aman' END AS status`
 
-const materialSchema = z.object({
-  kode: z.string().trim().min(1).max(30),
-  nama: z.string().trim().min(1).max(120),
-  kelompok: z.nativeEnum(material_group),
-  satuan: z.nativeEnum(material_unit),
-  product_id: z.number().int().positive().optional().nullable(),
-  fabric_id: z.number().int().positive().optional().nullable(),
-  warna: z
-    .string()
-    .regex(/^#[0-9A-Fa-f]{6}$/, 'Warna harus format #RRGGBB')
-    .transform((v) => v.toUpperCase())
-    .optional()
-    .nullable(),
-  size: sizeKeyInput.optional().nullable(),
-  stok_minimum: z.number().min(0).default(0),
-  harga_beli_terakhir: z.number().int().min(0).default(0),
-  aktif: z.boolean().default(true),
-})
+const where = (parts: Prisma.Sql[]) => (parts.length ? Prisma.sql`WHERE ${Prisma.join(parts, ' AND ')}` : Prisma.empty)
 
-function serializeMaterial<
-  T extends {
-    on_hand: unknown
-    reserved: unknown
-    stok_minimum: unknown
-    size: Parameters<typeof fromPrismaSize>[0] | null
-    kelompok: material_group
-  },
->(m: T) {
-  const on_hand = Number(m.on_hand)
-  const reserved = Number(m.reserved)
-  const available = on_hand - reserved
-  const stok_minimum = Number(m.stok_minimum)
-  const status =
-    m.kelompok === 'paket' ? 'paket' : available <= 0 ? 'habis' : available < stok_minimum ? 'menipis' : 'aman'
-  return {
-    ...m,
-    size: m.size ? fromPrismaSize(m.size) : null,
-    on_hand,
-    reserved,
-    available,
-    stok_minimum,
-    status,
-  }
+// ---------------------------------------------------------------------------
+// Admin (mount di /api/admin)
+// ---------------------------------------------------------------------------
+export const adminStockRouter = Router()
+for (const p of ['/materials', '/bom', '/stock', '/purchases', '/stock-adjustments', '/orders/:kode/materials',
+                 '/orders/:kode/special-material']) {
+  adminStockRouter.use(p, requireRole('admin', 'owner'))
 }
 
-// ---- Materials CRUD + Views ----
-router.get('/materials', async (req, res, next) => {
-  try {
-    const kelompok = typeof req.query.kelompok === 'string' ? (req.query.kelompok as material_group) : undefined
-    const includeInactive = req.query.include_inactive === 'true'
-
-    const rows = await prisma.materials.findMany({
-      where: {
-        ...(includeInactive ? {} : { aktif: true }),
-        ...(kelompok ? { kelompok } : {}),
-      },
-      include: {
-        products: { select: { id: true, nama: true } },
-        fabrics: { select: { id: true, nama: true } },
-      },
-      orderBy: [{ kelompok: 'asc' }, { id: 'asc' }],
-    })
-    res.json({ data: rows.map(serializeMaterial) })
-  } catch (err) {
-    next(err)
+// ---- Bahan ----
+adminStockRouter.get('/materials', h(async (req, res) => {
+  const parts: Prisma.Sql[] = []
+  if (req.query.kelompok !== undefined) parts.push(Prisma.sql`m.kelompok = ${z.enum(GROUPS).parse(req.query.kelompok)}::material_group`)
+  if (req.query.aktif !== 'semua') parts.push(Prisma.sql`m.aktif`)
+  if (typeof req.query.q === 'string' && req.query.q.trim()) {
+    const like = `%${req.query.q.trim()}%`
+    parts.push(Prisma.sql`(m.kode ILIKE ${like} OR m.nama ILIKE ${like})`)
   }
-})
-
-router.post('/materials', async (req, res, next) => {
-  try {
-    const body = materialSchema.parse(req.body)
-    const created = await prisma.materials.create({
-      data: {
-        kode: body.kode,
-        nama: body.nama,
-        kelompok: body.kelompok,
-        satuan: body.satuan,
-        product_id: body.product_id ?? null,
-        fabric_id: body.fabric_id ?? null,
-        warna: body.warna ?? null,
-        size: body.size ? toPrismaSize(body.size as ApiSizeKey) : null,
-        stok_minimum: body.stok_minimum,
-        harga_beli_terakhir: body.harga_beli_terakhir,
-        aktif: body.aktif,
-      },
-    })
-    res.status(201).json({ data: serializeMaterial(created) })
-  } catch (err) {
-    next(err)
+  if (req.query.productId !== undefined) parts.push(Prisma.sql`m.product_id = ${intParam(String(req.query.productId), 'productId')}`)
+  let rows = await read<Row[]>(Prisma.sql`
+    SELECT ${MATERIAL_COLS}, p.nama AS produk, f.nama AS kain
+      FROM materials m LEFT JOIN products p ON p.id = m.product_id LEFT JOIN fabrics f ON f.id = m.fabric_id
+     ${where(parts)} ORDER BY m.kelompok, m.kode`)
+  if (req.query.status !== undefined) {
+    const st = z.enum(['aman', 'menipis', 'habis']).parse(req.query.status)
+    rows = rows.filter((r) => r.status === st)
   }
-})
+  res.json({ data: rows })
+}))
 
-router.patch('/materials/:id', async (req, res, next) => {
-  try {
-    const id = Number(req.params.id)
-    const body = materialSchema.partial().parse(req.body)
-    const updated = await prisma.materials.update({
-      where: { id },
-      data: {
-        ...(body.kode !== undefined ? { kode: body.kode } : {}),
-        ...(body.nama !== undefined ? { nama: body.nama } : {}),
-        ...(body.kelompok !== undefined ? { kelompok: body.kelompok } : {}),
-        ...(body.satuan !== undefined ? { satuan: body.satuan } : {}),
-        ...(body.product_id !== undefined ? { product_id: body.product_id } : {}),
-        ...(body.fabric_id !== undefined ? { fabric_id: body.fabric_id } : {}),
-        ...(body.warna !== undefined ? { warna: body.warna } : {}),
-        ...(body.size !== undefined ? { size: body.size ? toPrismaSize(body.size as ApiSizeKey) : null } : {}),
-        ...(body.stok_minimum !== undefined ? { stok_minimum: body.stok_minimum } : {}),
-        ...(body.harga_beli_terakhir !== undefined ? { harga_beli_terakhir: body.harga_beli_terakhir } : {}),
-        ...(body.aktif !== undefined ? { aktif: body.aktif } : {}),
-      },
-    })
-    res.json({ data: serializeMaterial(updated) })
-  } catch (err) {
-    next(err)
-  }
-})
+const materialBody = z.object({
+  kode: z.string().trim().min(1).max(30),
+  nama: z.string().trim().min(1).max(120),
+  kelompok: z.enum(GROUPS),
+  satuan: z.enum(UNITS),
+  productId: z.number().int().positive().nullish(),
+  fabricId: z.number().int().positive().nullish(),
+  warna: z.string().regex(/^#[0-9a-fA-F]{6}$/).transform((s) => s.toUpperCase()).nullish(),
+  size: z.enum(SIZES).nullish(),
+  stokMinimum: z.number().min(0).optional(),
+  aktif: z.boolean().optional(),
+}).strict() // on_hand / reserved ditolak: stok hanya berubah lewat pembelian atau penyesuaian
 
-router.delete('/materials/:id', async (req, res, next) => {
-  try {
-    const id = Number(req.params.id)
-    const usedMovements = await prisma.stock_movements.count({ where: { material_id: id } })
-    if (usedMovements > 0) {
-      throw new AppError(
-        409,
-        'MATERIAL_IN_USE',
-        'Bahan sudah memiliki riwayat mutasi stok. Nonaktifkan saja (aktif = false).',
-      )
+adminStockRouter.post('/materials', h(async (req, res) => {
+  const b = materialBody.parse(req.body)
+  const row = await withActor(req.user!.id, null, (tx) => q(tx, Prisma.sql`
+    INSERT INTO materials(kode, nama, kelompok, satuan, product_id, fabric_id, warna, size, stok_minimum, aktif)
+    VALUES (${b.kode}, ${b.nama}, ${b.kelompok}::material_group, ${b.satuan}::material_unit, ${b.productId ?? null},
+            ${b.fabricId ?? null}, ${b.warna ?? null}, ${b.size ?? null}::size_key, ${b.stokMinimum ?? 0}, ${b.aktif ?? true})
+    RETURNING id`))
+  res.status(201).json({ data: row[0] })
+}))
+
+adminStockRouter.patch('/materials/:id', h(async (req, res) => {
+  const id = intParam(req.params.id)
+  const b = materialBody.partial().parse(req.body)
+  await withActor(req.user!.id, null, async (tx) => {
+    const cur = await q<Row[]>(tx, Prisma.sql`
+      SELECT kode, nama, kelompok::text AS kelompok, satuan::text AS satuan, product_id, fabric_id, warna,
+             size::text AS size, stok_minimum::float8 AS stok_minimum, aktif
+        FROM materials WHERE id = ${id} FOR UPDATE`)
+    if (!cur[0]) throw new AppError(404, 'TIDAK_DITEMUKAN', 'Bahan tidak ditemukan.')
+    const m = { ...cur[0], ...Object.fromEntries(Object.entries(b).filter(([, v]) => v !== undefined)) } as Row
+    await tx.$executeRaw`
+      UPDATE materials SET kode = ${m.kode as string}, nama = ${m.nama as string},
+             kelompok = ${m.kelompok as string}::material_group, satuan = ${m.satuan as string}::material_unit,
+             product_id = ${(m.productId as number) ?? null}, fabric_id = ${(m.fabricId as number) ?? null},
+             warna = ${(m.warna as string) ?? null}, size = ${(m.size as string) ?? null}::size_key,
+             stok_minimum = ${m.stokMinimum as number}, aktif = ${m.aktif as boolean}
+       WHERE id = ${id}`
+  })
+  res.json({ data: { id } })
+}))
+
+adminStockRouter.delete('/materials/:id', h(async (req, res) => {
+  const id = intParam(req.params.id)
+  await withActor(req.user!.id, null, async (tx) => {
+    const [u] = await q<{ n: number }[]>(tx, Prisma.sql`
+      SELECT ((SELECT count(*) FROM stock_movements WHERE material_id = ${id})
+            + (SELECT count(*) FROM product_bom WHERE material_id = ${id})
+            + (SELECT count(*) FROM technique_bom WHERE material_id = ${id})
+            + (SELECT count(*) FROM material_components WHERE parent_id = ${id} OR child_id = ${id}))::int AS n`)
+    if (u.n > 0) throw new AppError(409, 'MASIH_DIPAKAI', 'Bahan punya riwayat stok atau dipakai resep. Nonaktifkan saja.')
+    const del = await tx.$executeRaw`DELETE FROM materials WHERE id = ${id}`
+    if (del === 0) throw new AppError(404, 'TIDAK_DITEMUKAN', 'Bahan tidak ditemukan.')
+  })
+  res.status(204).end()
+}))
+
+// ---- Komponen paket ----
+adminStockRouter.get('/materials/:id/components', h(async (req, res) => {
+  const id = intParam(req.params.id)
+  res.json({ data: await read(Prisma.sql`
+    SELECT mc.child_id AS material_id, m.kode, m.nama, m.satuan::text AS satuan, mc.qty::float8 AS qty
+      FROM material_components mc JOIN materials m ON m.id = mc.child_id
+     WHERE mc.parent_id = ${id} ORDER BY m.kode`) })
+}))
+
+const componentList = z.array(z.object({ materialId: z.number().int().positive(), qty: z.number().positive() }))
+
+adminStockRouter.put('/materials/:id/components', h(async (req, res) => {
+  const id = intParam(req.params.id)
+  const items = componentList.parse(req.body)
+  await withActor(req.user!.id, null, async (tx) => {
+    await tx.$executeRaw`DELETE FROM material_components WHERE parent_id = ${id}`
+    for (const it of items) {
+      // trigger menolak BUKAN_PAKET dan SIKLUS_BOM
+      await tx.$executeRaw`INSERT INTO material_components(parent_id, child_id, qty) VALUES (${id}, ${it.materialId}, ${it.qty})`
     }
-    await prisma.materials.delete({ where: { id } })
-    res.json({ data: { ok: true } })
-  } catch (err) {
-    next(err)
-  }
-})
+  })
+  res.json({ data: { parentId: id, jumlah: items.length } })
+}))
 
-router.get('/materials/shortage', async (_req, res, next) => {
-  try {
-    const rows = await prisma.$queryRaw<
-      Array<{
-        material_id: number
-        kode: string
-        nama: string
-        satuan: string
-        kebutuhan: unknown
-        available: unknown
-        kurang: unknown
-      }>
-    >`SELECT material_id, kode, nama, satuan, kebutuhan, available, kurang FROM v_material_shortage ORDER BY kurang DESC`
-    res.json({
-      data: rows.map((r) => ({
-        ...r,
-        kebutuhan: Number(r.kebutuhan),
-        available: Number(r.available),
-        kurang: Number(r.kurang),
-      })),
-    })
-  } catch (err) {
-    next(err)
-  }
-})
+// ---- Resep produk dan teknik ----
+adminStockRouter.get('/bom/products/:id', h(async (req, res) => {
+  const id = intParam(req.params.id)
+  res.json({ data: await read(Prisma.sql`
+    SELECT pb.material_id, m.kode, m.nama, m.satuan::text AS satuan, pb.qty_per_pcs::float8 AS qty_per_pcs
+      FROM product_bom pb JOIN materials m ON m.id = pb.material_id WHERE pb.product_id = ${id} ORDER BY m.kode`) })
+}))
 
-router.get('/materials/valuation', async (_req, res, next) => {
-  try {
-    const rows = await prisma.$queryRaw<
-      Array<{ kelompok: string; jumlah_bahan: bigint; nilai: bigint }>
-    >`SELECT kelompok, jumlah_bahan, nilai FROM v_inventory_value ORDER BY kelompok ASC`
-    const items = rows.map((r) => ({
-      kelompok: r.kelompok,
-      jumlah_bahan: Number(r.jumlah_bahan),
-      nilai: Number(r.nilai),
-    }))
-    res.json({
-      data: {
-        total_nilai: items.reduce((s, x) => s + x.nilai, 0),
-        by_group: items,
-      },
-    })
-  } catch (err) {
-    next(err)
-  }
-})
+adminStockRouter.put('/bom/products/:id', h(async (req, res) => {
+  const id = intParam(req.params.id)
+  const items = z.array(z.object({ materialId: z.number().int().positive(), qtyPerPcs: z.number().positive() })).parse(req.body)
+  await withActor(req.user!.id, null, async (tx) => {
+    await tx.$executeRaw`DELETE FROM product_bom WHERE product_id = ${id}`
+    for (const it of items) {
+      await tx.$executeRaw`INSERT INTO product_bom(product_id, material_id, qty_per_pcs) VALUES (${id}, ${it.materialId}, ${it.qtyPerPcs})`
+    }
+  })
+  res.json({ data: { productId: id, jumlah: items.length } })
+}))
 
-// ---- BOM: Material Components (Paket) ----
-router.get('/bom/components', async (_req, res, next) => {
-  try {
-    const rows = await prisma.material_components.findMany({
-      include: {
-        materials_material_components_parent_idTomaterials: { select: { id: true, kode: true, nama: true } },
-        materials_material_components_child_idTomaterials: { select: { id: true, kode: true, nama: true, satuan: true } },
-      },
-      orderBy: [{ parent_id: 'asc' }, { child_id: 'asc' }],
-    })
-    res.json({
-      data: rows.map((r) => ({
-        parent_id: r.parent_id,
-        child_id: r.child_id,
-        qty: Number(r.qty),
-        parent: r.materials_material_components_parent_idTomaterials,
-        child: r.materials_material_components_child_idTomaterials,
-      })),
-    })
-  } catch (err) {
-    next(err)
-  }
-})
+adminStockRouter.get('/bom/techniques/:id', h(async (req, res) => {
+  const id = intParam(req.params.id)
+  res.json({ data: await read(Prisma.sql`
+    SELECT tb.print_size_kode, tb.material_id, m.kode, m.nama, m.satuan::text AS satuan, tb.qty_per_pcs::float8 AS qty_per_pcs
+      FROM technique_bom tb JOIN materials m ON m.id = tb.material_id
+     WHERE tb.technique_id = ${id} ORDER BY tb.print_size_kode, m.kode`) })
+}))
 
-router.put('/bom/components', async (req, res, next) => {
-  try {
-    const body = z
-      .object({
-        parent_id: z.number().int().positive(),
-        child_id: z.number().int().positive(),
-        qty: z.number().positive(),
-      })
-      .parse(req.body)
+adminStockRouter.put('/bom/techniques/:id', h(async (req, res) => {
+  const id = intParam(req.params.id)
+  const items = z.array(z.object({
+    printSizeKode: z.string().min(1).max(10), materialId: z.number().int().positive(), qtyPerPcs: z.number().positive(),
+  })).parse(req.body)
+  await withActor(req.user!.id, null, async (tx) => {
+    await tx.$executeRaw`DELETE FROM technique_bom WHERE technique_id = ${id}`
+    for (const it of items) {
+      await tx.$executeRaw`INSERT INTO technique_bom(technique_id, print_size_kode, material_id, qty_per_pcs)
+                           VALUES (${id}, ${it.printSizeKode}, ${it.materialId}, ${it.qtyPerPcs})`
+    }
+  })
+  res.json({ data: { techniqueId: id, jumlah: items.length } })
+}))
 
-    const saved = await prisma.material_components.upsert({
-      where: { parent_id_child_id: { parent_id: body.parent_id, child_id: body.child_id } },
-      update: { qty: body.qty },
-      create: body,
-    })
-    res.json({ data: { ...saved, qty: Number(saved.qty) } })
-  } catch (err) {
-    next(err)
-  }
-})
+// ---- Mutasi, stok menipis, kekurangan ----
+adminStockRouter.get('/stock/movements', h(async (req, res) => {
+  const parts: Prisma.Sql[] = []
+  const d = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+  if (req.query.materialId !== undefined) parts.push(Prisma.sql`sm.material_id = ${intParam(String(req.query.materialId), 'materialId')}`)
+  if (req.query.jenis !== undefined) parts.push(Prisma.sql`sm.jenis = ${z.enum(MOVES).parse(req.query.jenis)}::movement_type`)
+  if (req.query.orderKode !== undefined) parts.push(Prisma.sql`o.kode = ${String(req.query.orderKode)}`)
+  if (req.query.from !== undefined) parts.push(Prisma.sql`sm.waktu >= ${d.parse(req.query.from)}::date`)
+  if (req.query.to !== undefined) parts.push(Prisma.sql`sm.waktu < (${d.parse(req.query.to)}::date + 1)`)
+  const page = Math.max(1, Number(req.query.page) || 1)
+  const size = Math.min(200, Math.max(1, Number(req.query.pageSize) || 50))
+  const rows = await read(Prisma.sql`
+    SELECT sm.id, sm.waktu, sm.jenis::text AS jenis, sm.material_id, m.kode, m.nama, m.satuan::text AS satuan,
+           sm.qty::float8 AS qty, sm.delta_on_hand::float8 AS delta_on_hand, sm.delta_reserved::float8 AS delta_reserved,
+           sm.saldo_on_hand::float8 AS saldo_on_hand, sm.saldo_reserved::float8 AS saldo_reserved,
+           sm.harga_satuan, o.kode AS order_kode, sm.purchase_id, sm.catatan, u.nama AS oleh_nama
+      FROM stock_movements sm
+      JOIN materials m ON m.id = sm.material_id
+      LEFT JOIN orders o ON o.id = sm.order_id
+      LEFT JOIN users u ON u.id = sm.oleh
+     ${where(parts)}
+     ORDER BY sm.id DESC LIMIT ${size} OFFSET ${(page - 1) * size}`)
+  const [t] = await read<{ n: number }[]>(Prisma.sql`
+    SELECT count(*)::int AS n FROM stock_movements sm LEFT JOIN orders o ON o.id = sm.order_id ${where(parts)}`)
+  res.json({ data: rows, meta: { page, pageSize: size, total: t.n } })
+}))
 
-router.delete('/bom/components/:parentId/:childId', async (req, res, next) => {
-  try {
-    await prisma.material_components.delete({
-      where: {
-        parent_id_child_id: {
-          parent_id: Number(req.params.parentId),
-          child_id: Number(req.params.childId),
-        },
-      },
-    })
-    res.json({ data: { ok: true } })
-  } catch (err) {
-    next(err)
-  }
-})
+adminStockRouter.get('/stock/low', h(async (_req, res) => {
+  res.json({ data: await read(Prisma.sql`
+    SELECT id, kode, nama, kelompok::text AS kelompok, satuan::text AS satuan, on_hand::float8 AS on_hand,
+           reserved::float8 AS reserved, available::float8 AS available, stok_minimum::float8 AS stok_minimum, status
+      FROM v_material_stock WHERE status <> 'aman' ORDER BY status, available`) })
+}))
 
-// ---- BOM: Product BOM ----
-router.get('/bom/products', async (req, res, next) => {
-  try {
-    const product_id = req.query.product_id ? Number(req.query.product_id) : undefined
-    const rows = await prisma.product_bom.findMany({
-      where: product_id ? { product_id } : undefined,
-      include: {
-        products: { select: { id: true, nama: true } },
-        materials: { select: { id: true, kode: true, nama: true, satuan: true, kelompok: true } },
-      },
-      orderBy: [{ product_id: 'asc' }, { material_id: 'asc' }],
-    })
-    res.json({
-      data: rows.map((r) => ({ ...r, qty_per_pcs: Number(r.qty_per_pcs) })),
-    })
-  } catch (err) {
-    next(err)
-  }
-})
+adminStockRouter.get('/stock/shortage', h(async (_req, res) => {
+  res.json({ data: await read(Prisma.sql`
+    SELECT material_id, kode, nama, satuan::text AS satuan, kebutuhan::float8 AS kebutuhan,
+           available::float8 AS available, kurang::float8 AS kurang
+      FROM v_material_shortage ORDER BY kurang DESC`) })
+}))
 
-router.put('/bom/products', async (req, res, next) => {
-  try {
-    const body = z
-      .object({
-        product_id: z.number().int().positive(),
-        material_id: z.number().int().positive(),
-        qty_per_pcs: z.number().positive(),
-      })
-      .parse(req.body)
+// ---- Pembelian bahan (trigger: tambah stok, harga beli terakhir, expenses) ----
+adminStockRouter.get('/purchases', h(async (_req, res) => {
+  res.json({ data: await read(Prisma.sql`
+    SELECT mp.id, mp.tanggal, mp.pemasok, mp.catatan, mp.total, u.nama AS dibuat_oleh_nama, mp.created_at,
+           COALESCE(json_agg(json_build_object('materialId', pi.material_id, 'kode', m.kode, 'nama', m.nama,
+                    'qty', pi.qty::float8, 'hargaSatuan', pi.harga_satuan, 'subtotal', pi.subtotal)
+                    ORDER BY pi.id) FILTER (WHERE pi.id IS NOT NULL), '[]') AS items
+      FROM material_purchases mp
+      LEFT JOIN material_purchase_items pi ON pi.purchase_id = mp.id
+      LEFT JOIN materials m ON m.id = pi.material_id
+      LEFT JOIN users u ON u.id = mp.dibuat_oleh
+     GROUP BY mp.id, u.nama ORDER BY mp.tanggal DESC, mp.id DESC`) })
+}))
 
-    const saved = await prisma.product_bom.upsert({
-      where: { product_id_material_id: { product_id: body.product_id, material_id: body.material_id } },
-      update: { qty_per_pcs: body.qty_per_pcs },
-      create: body,
-    })
-    res.json({ data: { ...saved, qty_per_pcs: Number(saved.qty_per_pcs) } })
-  } catch (err) {
-    next(err)
-  }
-})
+adminStockRouter.post('/purchases', h(async (req, res) => {
+  const b = z.object({
+    pemasok: z.string().trim().min(1).max(120),
+    tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    catatan: z.string().max(500).optional(),
+    items: z.array(z.object({
+      materialId: z.number().int().positive(), qty: z.number().positive(), hargaSatuan: z.number().int().min(0),
+    })).min(1),
+  }).parse(req.body)
+  const data = await withActor(req.user!.id, null, async (tx) => {
+    const [p] = await q<{ id: number }[]>(tx, Prisma.sql`
+      INSERT INTO material_purchases(tanggal, pemasok, catatan, dibuat_oleh)
+      VALUES (COALESCE(${b.tanggal ?? null}::date, current_date), ${b.pemasok}, ${b.catatan ?? null}, ${req.user!.id})
+      RETURNING id`)
+    for (const it of b.items) {
+      await tx.$executeRaw`INSERT INTO material_purchase_items(purchase_id, material_id, qty, harga_satuan)
+                           VALUES (${p.id}, ${it.materialId}, ${it.qty}, ${it.hargaSatuan})`
+    }
+    const [out] = await q(tx, Prisma.sql`SELECT id, tanggal, pemasok, total FROM material_purchases WHERE id = ${p.id}`)
+    return out
+  })
+  res.status(201).json({ data })
+}))
 
-router.delete('/bom/products/:productId/:materialId', async (req, res, next) => {
-  try {
-    await prisma.product_bom.delete({
-      where: {
-        product_id_material_id: {
-          product_id: Number(req.params.productId),
-          material_id: Number(req.params.materialId),
-        },
-      },
-    })
-    res.json({ data: { ok: true } })
-  } catch (err) {
-    next(err)
-  }
-})
+// ---- Penyesuaian stok (stock opname). Admin dibatasi ±10% dari stok fisik; owner bebas. ----
+adminStockRouter.post('/stock-adjustments', h(async (req, res) => {
+  const b = z.object({
+    materialId: z.number().int().positive(),
+    delta: z.number().refine((v) => v !== 0, 'Selisih tidak boleh 0.'),
+    alasan: z.string().trim().min(1, 'Alasan wajib diisi.').max(255),
+  }).parse(req.body)
+  const data = await withActor(req.user!.id, null, async (tx) => {
+    const [m] = await q<{ onHand: number }[]>(tx, Prisma.sql`
+      SELECT on_hand::float8 AS on_hand FROM materials WHERE id = ${b.materialId} FOR UPDATE`)
+    if (!m) throw new AppError(404, 'TIDAK_DITEMUKAN', 'Bahan tidak ditemukan.')
+    if (req.user!.role !== 'owner' && Math.abs(b.delta) > 0.1 * m.onHand) {
+      throw new AppError(403, 'DILARANG', 'Penyesuaian lebih dari 10% stok hanya boleh dilakukan owner.')
+    }
+    await tx.$executeRaw`SELECT fn_adjust_stock(${b.materialId}::int, ${b.delta}::numeric, ${b.alasan}::text)`
+    const [after] = await q(tx, Prisma.sql`
+      SELECT id, kode, on_hand::float8 AS on_hand, reserved::float8 AS reserved FROM materials WHERE id = ${b.materialId}`)
+    return after
+  })
+  res.status(201).json({ data })
+}))
 
-// ---- BOM: Technique BOM ----
-router.get('/bom/techniques', async (req, res, next) => {
-  try {
-    const technique_id = req.query.technique_id ? Number(req.query.technique_id) : undefined
-    const rows = await prisma.technique_bom.findMany({
-      where: technique_id ? { technique_id } : undefined,
-      include: {
-        print_techniques: { select: { id: true, nama: true } },
-        print_sizes: true,
-        materials: { select: { id: true, kode: true, nama: true, satuan: true, kelompok: true } },
-      },
-      orderBy: [{ technique_id: 'asc' }, { print_size_kode: 'asc' }, { material_id: 'asc' }],
-    })
-    res.json({
-      data: rows.map((r) => ({ ...r, qty_per_pcs: Number(r.qty_per_pcs) })),
-    })
-  } catch (err) {
-    next(err)
-  }
-})
+// ---- Panel bahan per pesanan ----
+adminStockRouter.get('/orders/:kode/materials', h(async (req, res) => {
+  const [o] = await read<{ id: number; bahanKhusus: boolean; status: string }[]>(Prisma.sql`
+    SELECT id, bahan_khusus, status::text AS status FROM orders WHERE kode = ${String(req.params.kode)}`)
+  if (!o) throw new AppError(404, 'TIDAK_DITEMUKAN', 'Pesanan tidak ditemukan.')
+  const [kebutuhan, belumTerdaftar, reservasi, hpp] = await Promise.all([
+    read(Prisma.sql`
+      SELECT c.material_id, m.kode, m.nama, m.satuan::text AS satuan, c.butuh::float8 AS butuh,
+             c.tersedia::float8 AS tersedia, c.kurang::float8 AS kurang
+        FROM fn_check_availability(${o.id}::int) c JOIN materials m ON m.id = c.material_id ORDER BY m.kode`),
+    read(Prisma.sql`SELECT order_item_id, size::text AS size, qty FROM fn_missing_base(${o.id}::int)`),
+    read(Prisma.sql`
+      SELECT sr.material_id, m.kode, m.nama, sr.qty::float8 AS qty, sr.status::text AS status, sr.updated_at
+        FROM stock_reservations sr JOIN materials m ON m.id = sr.material_id WHERE sr.order_id = ${o.id} ORDER BY m.kode`),
+    read<{ hppBahan: number }[]>(Prisma.sql`SELECT hpp_bahan FROM v_order_material_cost WHERE order_id = ${o.id}`),
+  ])
+  res.json({ data: { bahanKhusus: o.bahanKhusus, status: o.status, kebutuhan, belumTerdaftar, reservasi,
+                     hppBahan: hpp[0]?.hppBahan ?? 0,
+                     cukup: (kebutuhan as Row[]).every((k) => Number(k.kurang) === 0) && (belumTerdaftar as Row[]).length === 0 } })
+}))
 
-router.put('/bom/techniques', async (req, res, next) => {
-  try {
-    const body = z
-      .object({
-        technique_id: z.number().int().positive(),
-        print_size_kode: z.string().trim().min(1).max(10),
-        material_id: z.number().int().positive(),
-        qty_per_pcs: z.number().positive(),
-      })
-      .parse(req.body)
+adminStockRouter.patch('/orders/:kode/special-material', h(async (req, res) => {
+  const { bahanKhusus } = z.object({ bahanKhusus: z.boolean() }).parse(req.body)
+  const out = await withActor(req.user!.id, null, async (tx) => {
+    const [o] = await q<{ id: number; status: string }[]>(tx, Prisma.sql`
+      SELECT id, status::text AS status FROM orders WHERE kode = ${String(req.params.kode)} FOR UPDATE`)
+    if (!o) throw new AppError(404, 'TIDAK_DITEMUKAN', 'Pesanan tidak ditemukan.')
+    if (!['pending', 'perlu_klarifikasi', 'menunggu_pembayaran', 'menunggu_verifikasi'].includes(o.status)) {
+      throw new AppError(409, 'SUDAH_DIPROSES', 'Bahan khusus hanya bisa diubah sebelum pesanan diproses.')
+    }
+    await tx.$executeRaw`UPDATE orders SET bahan_khusus = ${bahanKhusus}, updated_at = now() WHERE id = ${o.id}`
+    return { kode: String(req.params.kode), bahanKhusus }
+  })
+  res.json({ data: out })
+}))
 
-    const saved = await prisma.technique_bom.upsert({
-      where: {
-        technique_id_print_size_kode_material_id: {
-          technique_id: body.technique_id,
-          print_size_kode: body.print_size_kode,
-          material_id: body.material_id,
-        },
-      },
-      update: { qty_per_pcs: body.qty_per_pcs },
-      create: body,
-    })
-    res.json({ data: { ...saved, qty_per_pcs: Number(saved.qty_per_pcs) } })
-  } catch (err) {
-    next(err)
-  }
-})
+// ---------------------------------------------------------------------------
+// Owner (mount di /api/owner)
+// ---------------------------------------------------------------------------
+export const ownerStockRouter = Router()
+ownerStockRouter.use('/reports/inventory', requireRole('owner'))
 
-router.delete('/bom/techniques/:techniqueId/:printSizeKode/:materialId', async (req, res, next) => {
-  try {
-    await prisma.technique_bom.delete({
-      where: {
-        technique_id_print_size_kode_material_id: {
-          technique_id: Number(req.params.techniqueId),
-          print_size_kode: String(req.params.printSizeKode),
-          material_id: Number(req.params.materialId),
-        },
-      },
-    })
-    res.json({ data: { ok: true } })
-  } catch (err) {
-    next(err)
-  }
-})
-
-// ---- Cek Ketersediaan Stok Pesanan & Reservasi ----
-router.get('/orders/:kode/stock-check', async (req, res, next) => {
-  try {
-    const order = await prisma.orders.findUnique({ where: { kode: String(req.params.kode) } })
-    if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.')
-
-    const [availability, missingBase, reservations] = await Promise.all([
-      prisma.$queryRaw<
-        Array<{ material_id: number; kode: string; nama: string; satuan: string; butuh: unknown; tersedia: unknown; kurang: unknown }>
-      >`
-        SELECT c.material_id, m.kode, m.nama, m.satuan, c.butuh, c.tersedia, c.kurang
-        FROM fn_check_availability(${order.id}::int) c
-        JOIN materials m ON m.id = c.material_id
-        ORDER BY c.kurang DESC, m.id ASC
-      `,
-      prisma.$queryRaw<Array<{ order_item_id: number; size: string; qty: number }>>`
-        SELECT order_item_id, size::text AS size, qty FROM fn_missing_base(${order.id}::int)
-      `,
-      prisma.stock_reservations.findMany({
-        where: { order_id: order.id },
-        include: { materials: { select: { id: true, kode: true, nama: true, satuan: true } } },
-        orderBy: { material_id: 'asc' },
-      }),
-    ])
-
-    const items = availability.map((a) => ({
-      ...a,
-      butuh: Number(a.butuh),
-      tersedia: Number(a.tersedia),
-      kurang: Number(a.kurang),
-    }))
-
-    res.json({
-      data: {
-        order_id: order.id,
-        kode: order.kode,
-        bahan_khusus: order.bahan_khusus,
-        ready: order.bahan_khusus || (missingBase.length === 0 && items.every((i) => i.kurang <= 0)),
-        missing_base: missingBase,
-        availability: items,
-        reservations: reservations.map((r) => ({ ...r, qty: Number(r.qty) })),
-      },
-    })
-  } catch (err) {
-    next(err)
-  }
-})
-
-// ---- Pembelian Bahan (Material Purchases -> Otomatis tambah stok + buat expense) ----
-router.get('/purchases', async (_req, res, next) => {
-  try {
-    const rows = await prisma.material_purchases.findMany({
-      include: {
-        users: { select: { id: true, nama: true } },
-        expenses: true,
-        material_purchase_items: {
-          include: { materials: { select: { id: true, kode: true, nama: true, satuan: true } } },
-        },
-      },
-      orderBy: [{ tanggal: 'desc' }, { id: 'desc' }],
-      take: 100,
-    })
-    res.json({
-      data: rows.map((p) => ({
-        ...p,
-        material_purchase_items: p.material_purchase_items.map((i) => ({ ...i, qty: Number(i.qty) })),
-      })),
-    })
-  } catch (err) {
-    next(err)
-  }
-})
-
-router.post('/purchases', async (req, res, next) => {
-  try {
-    const body = z
-      .object({
-        tanggal: z
-          .string()
-          .regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal harus format YYYY-MM-DD')
-          .optional(),
-        pemasok: z.string().trim().min(1).max(120),
-        catatan: z.string().optional().nullable(),
-        items: z
-          .array(
-            z.object({
-              material_id: z.number().int().positive(),
-              qty: z.number().positive(),
-              harga_satuan: z.number().int().min(0),
-            }),
-          )
-          .min(1, 'Minimal 1 item pembelian'),
-      })
-      .parse(req.body)
-
-    const purchaseId = await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT set_config('app.user_id', ${String(req.user!.id)}, true)`
-
-      const purchase = await tx.material_purchases.create({
-        data: {
-          ...(body.tanggal ? { tanggal: new Date(body.tanggal) } : {}),
-          pemasok: body.pemasok,
-          catatan: body.catatan ?? null,
-          dibuat_oleh: req.user!.id,
-        },
-      })
-
-      // Trigger purchase_items_after_insert otomatis:
-      // 1. fn_stock_move('pembelian') -> tambah on_hand & catat stock_movements
-      // 2. update materials.harga_beli_terakhir
-      // 3. update material_purchases.total
-      // 4. upsert expenses(purchase_id)
-      for (const item of body.items) {
-        await tx.material_purchase_items.create({
-          data: {
-            purchase_id: purchase.id,
-            material_id: item.material_id,
-            qty: item.qty,
-            harga_satuan: item.harga_satuan,
-          },
-        })
-      }
-
-      return purchase.id
-    })
-
-    const full = await prisma.material_purchases.findUniqueOrThrow({
-      where: { id: purchaseId },
-      include: {
-        users: { select: { id: true, nama: true } },
-        expenses: true,
-        material_purchase_items: {
-          include: { materials: { select: { id: true, kode: true, nama: true, satuan: true } } },
-        },
-      },
-    })
-
-    res.status(201).json({
-      data: {
-        ...full,
-        material_purchase_items: full.material_purchase_items.map((i) => ({ ...i, qty: Number(i.qty) })),
-      },
-    })
-  } catch (err) {
-    next(err)
-  }
-})
-
-export default router
+ownerStockRouter.get('/reports/inventory', h(async (_req, res) => {
+  const [nilai, pemakaian, hpp] = await Promise.all([
+    read(Prisma.sql`SELECT kelompok::text AS kelompok, jumlah_bahan::int AS jumlah_bahan, nilai FROM v_inventory_value ORDER BY kelompok`),
+    read(Prisma.sql`
+      SELECT date_trunc('month', sm.waktu)::date AS bulan, m.kelompok::text AS kelompok,
+             sum(sm.qty * COALESCE(sm.harga_satuan, 0))::bigint AS nilai
+        FROM stock_movements sm JOIN materials m ON m.id = sm.material_id
+       WHERE sm.jenis = 'pemakaian' GROUP BY 1, 2 ORDER BY 1, 2`),
+    read(Prisma.sql`
+      SELECT o.kode, c.hpp_bahan, COALESCE(o.harga_final, o.estimasi_total) AS total
+        FROM v_order_material_cost c JOIN orders o ON o.id = c.order_id ORDER BY o.created_at DESC LIMIT 50`),
+  ])
+  res.json({ data: { nilaiPersediaan: nilai, pemakaianBulanan: pemakaian, hppPerPesanan: hpp } })
+}))

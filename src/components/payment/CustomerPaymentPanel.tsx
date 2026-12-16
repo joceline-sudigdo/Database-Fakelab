@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { Copy, FileText, QrCode, Upload } from 'lucide-react'
 import AsyncState from '@/components/common/AsyncState'
 import Countdown from './Countdown'
+import DynamicQris from './DynamicQris'
 import PaymentHistory from './PaymentHistory'
 import { useAsync } from '@/hooks/useAsync'
 import { paymentService } from '@/services/payment.service'
@@ -14,8 +15,10 @@ import type { Order, PaymentTerm } from '@/types'
 const OK = ['image/jpeg', 'image/png', 'application/pdf']
 
 /** Panel pembayaran pelanggan: tagihan, pilihan termin & kanal, unggah bukti, dan riwayat. */
-export default function CustomerPaymentPanel({ order, onChange }: { order: Order; onChange: () => void }) {
-  const d = useAsync(() => paymentService.forOrder(order.kode), [order.kode, order.riwayat.length])
+export default function CustomerPaymentPanel({ order: base, onChange }: { order: Order; onChange: () => void }) {
+  const d = useAsync(() => paymentService.forOrder(base.kode), [base.kode, base.riwayat.length])
+  // Mode API: status, total, dan tagihan dari database menimpa data pesanan.
+  const order: Order = d.data?.orderDb ? { ...base, ...d.data.orderDb } : base
   const [accountId, setAccountId] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -40,7 +43,7 @@ export default function CustomerPaymentPanel({ order, onChange }: { order: Order
       try {
         // Pratinjau hanya untuk gambar kecil (batas localStorage); file asli disimpan backend kelak.
         const dataUrl = f.type.startsWith('image/') && f.size < 600 * 1024 ? (r.result as string) : undefined
-        await paymentService.submit(order.kode, { accountId: akun, fileName: f.name, mime: f.type, size: f.size, dataUrl })
+        await paymentService.submit(order.kode, { accountId: akun, fileName: f.name, mime: f.type, size: f.size, dataUrl, file: f })
         refresh()
       } catch (x) { setErr(x instanceof Error ? x.message : 'Unggahan gagal.') } finally { setBusy(false) }
     }
@@ -116,7 +119,8 @@ export default function CustomerPaymentPanel({ order, onChange }: { order: Order
                         <span className="mt-1 flex flex-wrap items-center gap-2 pl-6 font-mono text-xs">{a.nomor} · a.n. {a.atasNama}
                           <button type="button" className="text-primary" onClick={(e) => { e.preventDefault(); copy(a.id, a.nomor) }}>{copied === a.id ? 'tersalin' : 'salin'}</button></span>
                         {a.metode === 'qris' && akun?.id === a.id && (
-                          a.gambar ? <img src={a.gambar} alt={`QRIS ${a.nama}`} className="mx-auto mt-3 max-h-64 border border-border bg-white p-2" />
+                          a.punyaQrisDinamis ? <DynamicQris kode={order.kode} accountId={a.id} nominal={due} invoiceNo={inv.no} />
+                          : a.gambar ? <img src={a.gambar} alt={`QRIS ${a.nama}`} className="mx-auto mt-3 max-h-64 border border-border bg-white p-2" />
                             : <span className="mt-3 flex items-center gap-2 pl-6 text-xs text-muted-foreground"><QrCode className="h-4 w-4" /> Gambar QRIS belum diunggah owner.</span>
                         )}
                       </label>
