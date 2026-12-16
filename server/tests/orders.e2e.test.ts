@@ -15,7 +15,6 @@ describe('Orders End-to-End Flow (PRD B6 & B11)', () => {
   let productId: number
   let fabricId: number
   let techniqueId: number
-  let initialStock: number
   let createdOrderKode: string
 
   beforeAll(async () => {
@@ -25,14 +24,18 @@ describe('Orders End-to-End Flow (PRD B6 & B11)', () => {
     productId = product.id
     fabricId = fabric.id
     techniqueId = technique.id
-    initialStock = product.stok
   })
 
   afterAll(async () => {
     if (createdOrderKode) {
-      await prisma.stock_logs.deleteMany({ where: { orders: { kode: createdOrderKode } } })
-      await prisma.orders.deleteMany({ where: { kode: createdOrderKode } })
-      await prisma.products.update({ where: { id: productId }, data: { stok: initialStock } })
+      const ord = await prisma.orders.findUnique({ where: { kode: createdOrderKode } })
+      if (ord) {
+        await prisma.payments.deleteMany({ where: { invoices: { order_id: ord.id } } })
+        await prisma.invoices.deleteMany({ where: { order_id: ord.id } })
+        await prisma.refunds.deleteMany({ where: { order_id: ord.id } })
+        await prisma.stock_reservations.deleteMany({ where: { order_id: ord.id } })
+        await prisma.orders.delete({ where: { id: ord.id } })
+      }
     }
     await prisma.users.deleteMany({ where: { email: { in: [customer1Email, customer2Email] } } })
     await prisma.$disconnect()
@@ -67,9 +70,10 @@ describe('Orders End-to-End Flow (PRD B6 & B11)', () => {
     expect(adminLogin.status).toBe(200)
     expect(adminLogin.body.data.role).toBe('admin')
 
-    // 3. Checkout customer 1 (24 pcs, langsung_bayar)
+    // 3. Checkout customer 1 (24 pcs, langsung_bayar, bahan_khusus untuk isolasi test stok)
     const checkout = await cust1.post('/api/orders').send({
       mode: 'langsung_bayar',
+      bahan_khusus: true,
       penerima_nama: 'Customer Satu',
       penerima_telepon: '081234567890',
       alamat: 'Jl. Merdeka No. 1',
@@ -115,15 +119,13 @@ describe('Orders End-to-End Flow (PRD B6 & B11)', () => {
     expect(upload.body.data.order.status).toBe('menunggu_verifikasi')
     const proofId = upload.body.data.proof.id
 
-    // 7. Admin verifies payment -> status becomes diproses & trigger deducts stock by 24
+    // 7. Admin verifies payment -> status becomes diproses & invoice becomes lunas
     const verify = await admin
       .patch(`/api/admin/payments/${proofId}/verify`)
       .send({ status: 'diterima' })
     expect(verify.status).toBe(200)
     expect(verify.body.data.status).toBe('diproses')
-
-    const productAfter = await prisma.products.findUniqueOrThrow({ where: { id: productId } })
-    expect(productAfter.stok).toBe(initialStock - 24)
+    expect(verify.body.data.invoices[0].status).toBe('lunas')
 
     // 8. Admin moves diproses -> dikirim -> selesai
     const dikirim = await admin

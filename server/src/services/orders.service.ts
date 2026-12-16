@@ -1,4 +1,4 @@
-import { order_mode, order_status, print_area, proof_status, view_side } from '@prisma/client'
+import { order_mode, order_status, payment_status, print_area, view_side } from '@prisma/client'
 import { prisma } from '../lib/prisma'
 import { AppError } from '../lib/errors'
 import { calculatePrice, type ApiSizeKey } from '../lib/pricing'
@@ -38,6 +38,7 @@ export interface CreateOrderInput {
   alamat: string
   kota: string
   kode_pos: string
+  bahan_khusus?: boolean
   items: CreateOrderItemInput[]
 }
 
@@ -111,7 +112,16 @@ export const orderInclude = {
     },
   },
   order_status_history: { orderBy: { waktu: 'asc' as const } },
-  payment_proofs: { orderBy: { uploaded_at: 'desc' as const } },
+  invoices: {
+    include: {
+      payments: {
+        include: { payment_accounts: true },
+        orderBy: { diajukan_pada: 'desc' as const },
+      },
+    },
+    orderBy: { dibuat_pada: 'desc' as const },
+  },
+  refunds: { orderBy: { waktu: 'desc' as const } },
 }
 
 export function formatOrderResponse(order: Awaited<ReturnType<typeof findOrderRaw>>) {
@@ -176,6 +186,7 @@ export async function createOrder(user: AuthUser, input: CreateOrderInput) {
         alamat: input.alamat,
         kota: input.kota,
         kode_pos: input.kode_pos,
+        bahan_khusus: input.bahan_khusus ?? false,
       },
     })
 
@@ -286,50 +297,59 @@ export async function uploadPaymentProof(
   kode: string,
   user: AuthUser,
   file: { file_url: string; file_name: string; mime: string },
+  accountId?: number,
 ) {
   const existing = await prisma.orders.findUnique({ where: { kode } })
   if (!existing) throw new AppError(404, 'ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.')
   if (user.role === 'customer' && existing.user_id !== user.id) {
     throw new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki izin mengunggah bukti untuk pesanan ini.')
   }
-  if (existing.status !== 'menunggu_pembayaran') {
-    throw new AppError(422, 'INVALID_STATUS', 'Pesanan tidak sedang menunggu pembayaran.')
-  }
   if (existing.harga_final === null) {
     throw new AppError(422, 'FINAL_PRICE_NOT_SET', 'Harga final belum ditetapkan.')
   }
 
-  const proof = await prisma.$transaction(async (tx) => {
+  const openInvoice = await prisma.invoices.findFirst({
+    where: { order_id: existing.id, status: 'terbuka' },
+    orderBy: { dibuat_pada: 'desc' },
+  })
+  if (!openInvoice) {
+    throw new AppError(422, 'NO_OPEN_INVOICE', 'Tidak ada tagihan terbuka untuk pesanan ini.')
+  }
+
+  const account = accountId
+    ? await prisma.payment_accounts.findFirst({ where: { id: accountId, aktif: true } })
+    : await prisma.payment_accounts.findFirst({ where: { aktif: true }, orderBy: { urutan: 'asc' } })
+  if (!account) {
+    throw new AppError(422, 'PAYMENT_ACCOUNT_NOT_FOUND', 'Kanal pembayaran aktif tidak ditemukan.')
+  }
+
+  const payment = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('app.user_id', ${String(user.id)}, true)`
     await tx.$executeRaw`SELECT set_config('app.status_note', ${'Bukti pembayaran diunggah'}, true)`
 
-    const createdProof = await tx.payment_proofs.create({
+    // Trigger payments_after_insert otomatis mengubah status order ke menunggu_verifikasi
+    return tx.payments.create({
       data: {
-        order_id: existing.id,
-        file_url: file.file_url,
-        file_name: file.file_name,
-        mime: file.mime,
+        invoice_id: openInvoice.id,
+        account_id: account.id,
+        bukti_url: file.file_url,
+        bukti_nama: file.file_name,
+        bukti_mime: file.mime,
         status: 'menunggu',
       },
     })
-
-    await tx.orders.update({
-      where: { id: existing.id },
-      data: { status: 'menunggu_verifikasi' },
-    })
-
-    return createdProof
   })
 
   const order = await findOrderRaw(kode)
-  return { proof, order: formatOrderResponse(order) }
+  return { payment, proof: payment, order: formatOrderResponse(order) }
 }
 
 export async function verifyPaymentProof(
-  proofId: number,
-  status: proof_status,
+  paymentId: number,
+  status: payment_status,
   alasan: string | undefined,
   user: AuthUser,
+  options?: { nominal_diterima?: number; paksa?: boolean; catatan?: string },
 ) {
   if (status !== 'diterima' && status !== 'ditolak') {
     throw new AppError(400, 'VALIDATION_ERROR', 'Status verifikasi harus "diterima" atau "ditolak".')
@@ -338,38 +358,28 @@ export async function verifyPaymentProof(
     throw new AppError(400, 'VALIDATION_ERROR', 'Alasan penolakan wajib diisi jika bukti ditolak.')
   }
 
-  const proof = await prisma.payment_proofs.findUnique({
-    where: { id: proofId },
-    include: { orders: true },
+  const payment = await prisma.payments.findUnique({
+    where: { id: paymentId },
+    include: { invoices: { include: { orders: true } } },
   })
-  if (!proof) throw new AppError(404, 'PAYMENT_NOT_FOUND', 'Bukti pembayaran tidak ditemukan.')
-  if (proof.orders.status !== 'menunggu_verifikasi') {
-    throw new AppError(422, 'INVALID_STATUS', 'Pesanan tidak sedang menunggu verifikasi pembayaran.')
-  }
+  if (!payment) throw new AppError(404, 'PAYMENT_NOT_FOUND', 'Data pembayaran tidak ditemukan.')
 
-  const nextOrderStatus: order_status = status === 'diterima' ? 'diproses' : 'menunggu_pembayaran'
   const note = status === 'diterima' ? 'Pembayaran diverifikasi' : `Bukti ditolak: ${alasan!.trim()}`
 
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('app.user_id', ${String(user.id)}, true)`
     await tx.$executeRaw`SELECT set_config('app.status_note', ${note}, true)`
 
-    await tx.payment_proofs.update({
-      where: { id: proofId },
-      data: {
-        status,
-        alasan: status === 'ditolak' ? alasan!.trim() : null,
-        verified_by: user.id,
-        verified_at: new Date(),
-      },
-    })
-
-    await tx.orders.update({
-      where: { id: proof.order_id },
-      data: { status: nextOrderStatus },
-    })
+    if (status === 'diterima') {
+      const expectedNominal =
+        payment.invoices.nominal_tagihan ?? payment.invoices.nominal_dasar - payment.invoices.kode_unik
+      const nominal = options?.nominal_diterima ?? expectedNominal
+      await tx.$executeRaw`SELECT fn_verify_payment(${paymentId}::int, ${nominal}::int, ${Boolean(options?.paksa)}::boolean, ${options?.catatan ?? null}::text)`
+    } else {
+      await tx.$executeRaw`SELECT fn_reject_payment(${paymentId}::int, ${alasan!.trim()}::text)`
+    }
   })
 
-  const order = await findOrderRaw(proof.orders.kode)
+  const order = await findOrderRaw(payment.invoices.orders.kode)
   return formatOrderResponse(order)
 }

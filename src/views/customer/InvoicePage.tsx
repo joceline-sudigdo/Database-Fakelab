@@ -15,7 +15,7 @@ import { amountDue, openStage, received, stageLabel } from '@/utils/payment'
 
 /** Invoice (belum lunas) atau kwitansi (lunas) yang bisa dicetak / disimpan sebagai PDF lewat dialog cetak browser. */
 export default function InvoicePage() {
-  const { kode = '' } = useParams<{ kode: string }>()
+  const { kode = '' } = useParams<{ kode: string }>() ?? {}
   const user = useAuthStore((s) => s.user)!
   const d = useAsync(async () => {
     const order = await orderService.get(kode)

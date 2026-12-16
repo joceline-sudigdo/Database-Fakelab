@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
-import { order_status, proof_status } from '@prisma/client'
+import { order_status, payment_status } from '@prisma/client'
 import { prisma } from '../lib/prisma'
 import { AppError } from '../lib/errors'
 import { requireRole } from '../middleware/auth'
@@ -39,7 +39,7 @@ router.patch('/orders/:kode/status', async (req, res, next) => {
       })
       .parse(req.body)
 
-    const updated = await updateOrderStatus(req.params.kode, body.status, req.user!, body.catatan)
+    const updated = await updateOrderStatus(String(req.params.kode), body.status, req.user!, body.catatan)
     res.json({ data: updated })
   } catch (err) {
     next(err)
@@ -55,7 +55,7 @@ router.patch('/orders/:kode/final-price', async (req, res, next) => {
       })
       .parse(req.body)
 
-    const updated = await setOrderFinalPrice(req.params.kode, body.harga_final, body.catatan_nego, req.user!)
+    const updated = await setOrderFinalPrice(String(req.params.kode), body.harga_final, body.catatan_nego, req.user!)
     res.json({ data: updated })
   } catch (err) {
     next(err)
@@ -70,12 +70,19 @@ router.patch('/payments/:id/verify', async (req, res, next) => {
 
     const body = z
       .object({
-        status: z.nativeEnum(proof_status),
+        status: z.nativeEnum(payment_status),
         alasan: z.string().optional(),
+        nominal_diterima: z.number().int().positive().optional(),
+        paksa: z.boolean().optional(),
+        catatan: z.string().optional(),
       })
       .parse(req.body)
 
-    const order = await verifyPaymentProof(id, body.status, body.alasan, req.user!)
+    const order = await verifyPaymentProof(id, body.status, body.alasan, req.user!, {
+      nominal_diterima: body.nominal_diterima,
+      paksa: body.paksa,
+      catatan: body.catatan,
+    })
     res.json({ data: order })
   } catch (err) {
     next(err)
@@ -92,8 +99,6 @@ const productSchema = z.object({
   estimasi_produksi_hari: z.number().int().min(1).default(14),
   gambar_url: z.string().max(255).optional().nullable(),
   model_url: z.string().max(255).optional().nullable(),
-  stok: z.number().int().min(0).default(0),
-  stok_minimum: z.number().int().min(0).default(0),
   aktif: z.boolean().default(true),
 })
 
@@ -310,7 +315,7 @@ router.post('/print-sizes', async (req, res, next) => {
 
 router.delete('/print-sizes/:kode', async (req, res, next) => {
   try {
-    await prisma.print_sizes.delete({ where: { kode: req.params.kode } })
+    await prisma.print_sizes.delete({ where: { kode: String(req.params.kode) } })
     res.json({ data: { ok: true } })
   } catch (err) {
     next(err)
@@ -445,22 +450,52 @@ router.delete('/portfolio/:id', async (req, res, next) => {
   }
 })
 
-// ---- Stock & Logs ----
+// ---- Stock Materials & Movements ----
 router.get('/stock', async (_req, res, next) => {
   try {
-    const [products, logs] = await Promise.all([
-      prisma.products.findMany({ include: { product_categories: true }, orderBy: { id: 'asc' } }),
-      prisma.stock_logs.findMany({
-        include: { products: { select: { id: true, nama: true } }, users: { select: { id: true, nama: true } } },
+    const [materialsRaw, movementsRaw] = await Promise.all([
+      prisma.materials.findMany({
+        where: { aktif: true },
+        include: {
+          products: { select: { id: true, nama: true } },
+          fabrics: { select: { id: true, nama: true } },
+        },
+        orderBy: { id: 'asc' },
+      }),
+      prisma.stock_movements.findMany({
+        include: {
+          materials: { select: { id: true, kode: true, nama: true, satuan: true } },
+          users: { select: { id: true, nama: true } },
+          orders: { select: { id: true, kode: true } },
+        },
         orderBy: { waktu: 'desc' },
         take: 100,
       }),
     ])
+
+    const materials = materialsRaw.map((m) => ({
+      ...m,
+      on_hand: Number(m.on_hand),
+      reserved: Number(m.reserved),
+      available: Number(m.on_hand) - Number(m.reserved),
+      stok_minimum: Number(m.stok_minimum),
+    }))
+
+    const movements = movementsRaw.map((mv) => ({
+      ...mv,
+      id: Number(mv.id),
+      qty: Number(mv.qty),
+      delta_on_hand: Number(mv.delta_on_hand),
+      delta_reserved: Number(mv.delta_reserved),
+      saldo_on_hand: Number(mv.saldo_on_hand),
+      saldo_reserved: Number(mv.saldo_reserved),
+    }))
+
     res.json({
       data: {
-        products,
-        low_stock: products.filter((p) => p.stok <= p.stok_minimum),
-        logs,
+        materials,
+        low_stock: materials.filter((m) => m.kelompok !== 'paket' && m.available < m.stok_minimum),
+        movements,
       },
     })
   } catch (err) {
@@ -472,34 +507,50 @@ router.post('/stock', async (req, res, next) => {
   try {
     const body = z
       .object({
-        product_id: z.number().int().positive(),
-        delta: z.number().int().refine((v) => v !== 0, 'Delta tidak boleh 0'),
-        catatan: z.string().max(255).optional(),
+        material_id: z.number().int().positive(),
+        delta: z.number().refine((v) => v !== 0, 'Delta tidak boleh 0'),
+        catatan: z.string().trim().min(1, 'Alasan penyesuaian wajib diisi').max(255),
       })
       .parse(req.body)
 
-    const product = await prisma.products.findUnique({ where: { id: body.product_id } })
-    if (!product) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Produk tidak ditemukan.')
-    if (product.stok + body.delta < 0) {
-      throw new AppError(409, 'INSUFFICIENT_STOCK', 'Stok tidak boleh kurang dari 0.')
-    }
+    const material = await prisma.materials.findUnique({ where: { id: body.material_id } })
+    if (!material) throw new AppError(404, 'MATERIAL_NOT_FOUND', 'Bahan tidak ditemukan.')
 
-    const [updated, log] = await prisma.$transaction([
-      prisma.products.update({
-        where: { id: body.product_id },
-        data: { stok: product.stok + body.delta },
-      }),
-      prisma.stock_logs.create({
-        data: {
-          product_id: body.product_id,
-          delta: body.delta,
-          catatan: body.catatan ?? null,
-          user_id: req.user!.id,
-        },
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.user_id', ${String(req.user!.id)}, true)`
+      await tx.$executeRaw`SELECT fn_adjust_stock(${body.material_id}::int, ${body.delta}::numeric, ${body.catatan}::text)`
+    })
+
+    const [updated, latestMovement] = await Promise.all([
+      prisma.materials.findUniqueOrThrow({ where: { id: body.material_id } }),
+      prisma.stock_movements.findFirst({
+        where: { material_id: body.material_id },
+        orderBy: { id: 'desc' },
       }),
     ])
 
-    res.status(201).json({ data: { product: updated, log } })
+    res.status(201).json({
+      data: {
+        material: {
+          ...updated,
+          on_hand: Number(updated.on_hand),
+          reserved: Number(updated.reserved),
+          available: Number(updated.on_hand) - Number(updated.reserved),
+          stok_minimum: Number(updated.stok_minimum),
+        },
+        movement: latestMovement
+          ? {
+              ...latestMovement,
+              id: Number(latestMovement.id),
+              qty: Number(latestMovement.qty),
+              delta_on_hand: Number(latestMovement.delta_on_hand),
+              delta_reserved: Number(latestMovement.delta_reserved),
+              saldo_on_hand: Number(latestMovement.saldo_on_hand),
+              saldo_reserved: Number(latestMovement.saldo_reserved),
+            }
+          : null,
+      },
+    })
   } catch (err) {
     next(err)
   }

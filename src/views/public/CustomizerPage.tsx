@@ -40,7 +40,7 @@ export default function CustomizerPage() {
   // Tunggu keranjang selesai dimuat dari localStorage sebelum membaca ?edit=
   useEffect(() => {
     if (!hydrated || initDone) return
-    const edit = params.get('edit')
+    const edit = params?.get('edit')
     if (edit) { const it = cart.items.find((i) => i.id === edit); if (it) load(it.config, edit) }
     setInitDone(true)
   }, [hydrated]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -51,8 +51,8 @@ export default function CustomizerPage() {
 
   // ?produk= dari katalog: terapkan sekali setelah data produk & opsi tersedia
   useEffect(() => {
-    const pr = params.get('produk')
-    if (!initDone || params.get('edit') || !pr || !prods.data || !opt.data) return
+    const pr = params?.get('produk')
+    if (!initDone || params?.get('edit') || !pr || !prods.data || !opt.data) return
     const p = prods.data.find((x) => x.id === pr)
     if (p) onProduct(p)
   }, [initDone, prods.data, opt.data]) // eslint-disable-line react-hooks/exhaustive-deps

@@ -1,0 +1,12 @@
+.env
+.env*.local
+server/.env
+server/node_modules
+server/dist
+server/uploads
+server/tests
+database
+docs
+Laporan
+ai-service
+docker-compose.yml

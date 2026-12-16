@@ -27,7 +27,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
   const router = useRouter()
-  const pathname = usePathname()
+  const pathname = usePathname() ?? ''
   const customer = pathname.startsWith('/customer')
   const groups: { title?: string; items: Nav }[] = customer ? [{ items: customerNav }]
     : user?.role === 'owner' ? [{ title: 'Operasional', items: adminNav }, { title: 'Owner', items: ownerNav }] : [{ items: adminNav }]

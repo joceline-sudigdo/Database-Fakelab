@@ -27,6 +27,7 @@ const createOrderSchema = z.object({
   alamat: z.string().trim().min(3),
   kota: z.string().trim().min(1).max(60),
   kode_pos: z.string().trim().regex(/^\d{5}$/, 'Kode pos harus 5 angka'),
+  bahan_khusus: z.boolean().optional(),
   items: z
     .array(
       z.object({
@@ -73,7 +74,7 @@ router.get('/mine', requireAuth, async (req, res, next) => {
 router.get('/:kode', requireAuth, async (req, res, next) => {
   try {
     const order = await prisma.orders.findUnique({
-      where: { kode: req.params.kode },
+      where: { kode: String(req.params.kode) },
       include: orderInclude,
     })
     if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.')
@@ -91,11 +92,18 @@ router.post('/:kode/payment-proof', requireAuth, paymentUpload.single('file'), a
     if (!req.file) {
       throw new AppError(400, 'FILE_REQUIRED', 'File bukti pembayaran (JPG, PNG, atau PDF) wajib diunggah.')
     }
-    const result = await uploadPaymentProof(req.params.kode, req.user!, {
-      file_url: `/uploads/${req.file.filename}`,
-      file_name: req.file.originalname,
-      mime: req.file.mimetype,
-    })
+    const rawAccountId = req.body?.account_id !== undefined ? Number(req.body.account_id) : undefined
+    const accountId = rawAccountId && Number.isInteger(rawAccountId) && rawAccountId > 0 ? rawAccountId : undefined
+    const result = await uploadPaymentProof(
+      String(req.params.kode),
+      req.user!,
+      {
+        file_url: `/uploads/${req.file.filename}`,
+        file_name: req.file.originalname,
+        mime: req.file.mimetype,
+      },
+      accountId,
+    )
     res.status(201).json({ data: result })
   } catch (err) {
     next(err)

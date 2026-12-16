@@ -53,9 +53,19 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   }
 
   const msg = err instanceof Error ? err.message : ''
-  if (msg.includes('products_stok_check')) {
+  const pgBusinessMatch = msg.match(
+    /\b(STOK_KURANG|BAHAN_DASAR_BELUM_TERDAFTAR|BELUM_LUNAS|TRANSISI_ILEGAL|NOMINAL_TIDAK_SESUAI|SUDAH_DIPROSES|ALASAN_WAJIB|CATATAN_WAJIB|TAGIHAN_KEDALUWARSA|TAGIHAN_TIDAK_ADA|REFUND_MELEBIHI|BATAS_PERPANJANG|DP_TIDAK_TERSEDIA|BAHAN_TIDAK_VALID|QTY_TIDAK_VALID|SIKLUS_BOM|BUKAN_PAKET|MUTASI_TERKUNCI):\s*([^\n]+)/,
+  )
+  if (pgBusinessMatch) {
+    const [, code, detail] = pgBusinessMatch
+    const status = code === 'STOK_KURANG' || code === 'SUDAH_DIPROSES' || code === 'REFUND_MELEBIHI' ? 409 : 422
+    return res.status(status).json({
+      error: { code, message: detail.trim() },
+    })
+  }
+  if (msg.includes('materials_check') || msg.includes('materials_on_hand_check')) {
     return res.status(409).json({
-      error: { code: 'INSUFFICIENT_STOCK', message: 'Stok produk tidak cukup untuk memproses pesanan ini.' },
+      error: { code: 'INSUFFICIENT_STOCK', message: 'Stok bahan tidak cukup atau tidak valid.' },
     })
   }
 
