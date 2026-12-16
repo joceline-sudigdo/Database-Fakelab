@@ -41,14 +41,17 @@ src/
   views/               # isi halaman (client component)
   components/          # ui/ (shadcn), layout/, customizer/ (3D), dashboard/, common/
   services/            # lapisan data — saat ini mock, kelak diganti fetch ke API
-  mock/                # "database" localStorage (prefix fakelab-db-v2-)
+  mock/                # "database" localStorage (prefix fakelab-db-v3-)
   stores/              # Zustand: sesi, keranjang, customizer
   utils/               # format, label, harga
 ```
 
 ## Keputusan arah (revisi PRD)
 - Alur order: login pelanggan → keranjang → checkout ("Langsung Bayar" atau "Mau Nawar").
-- Pembayaran: unggah bukti transfer + verifikasi admin. QRIS otomatis menyusul setelah backend ada.
+- Pembayaran: modul internal pengganti payment gateway (lihat `docs/modul-pembayaran.md`):
+  tagihan bernomor dengan kode unik & jatuh tempo (batal otomatis bila lewat), termin bayar penuh atau DP + pelunasan,
+  kanal transfer bank / QRIS statis / e-wallet yang dikelola owner, antrean verifikasi dengan pencocokan nominal,
+  refund, invoice & kwitansi yang bisa dicetak, dan ekspor CSV transaksi. Menu: Admin → Pembayaran.
 - Kategori: Kaos, Polo, Kemeja, Hoodie, Jaket, Celana, Topi, Totebag, Botol/Tumbler.
 - Status pesanan (8): Menunggu Konfirmasi, Perlu Klarifikasi, Menunggu Pembayaran, Menunggu Verifikasi,
   Diproses, Dikirim/Siap Diambil, Selesai, Dibatalkan.

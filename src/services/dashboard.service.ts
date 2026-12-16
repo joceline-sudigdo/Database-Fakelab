@@ -1,29 +1,40 @@
 import { ApiError, mockRequest } from './api'
 import { db } from '@/mock/db'
 import { jktDate } from '@/utils/format'
+import { sweepExpired } from './orderCore'
 import type { Expense, Order, ProductCategory } from '@/types'
 
 const inRange = (iso: string, from?: string, to?: string) => { const d = jktDate(iso); return (!from || d >= from) && (!to || d <= to) }
 const paid = (from?: string, to?: string) => db.orders.get().filter((o) => o.diverifikasiPada && o.status !== 'dibatalkan' && inRange(o.diverifikasiPada, from, to))
 const count = (l: Order[], ...s: Order['status'][]) => l.filter((o) => s.includes(o.status)).length
 
-export interface Tx { id: string; tanggal: string; jenis: 'pemasukan' | 'pengeluaran'; deskripsi: string; jumlah: number }
+export interface Tx { id: string; tanggal: string; jenis: 'pemasukan' | 'pengeluaran'; deskripsi: string; jumlah: number; refund?: boolean }
 
 export const dashboardService = {
   customer: (userId: string) => mockRequest(() => {
+    sweepExpired()
     const l = db.orders.get().filter((o) => o.userId === userId)
     return { total: l.length, pending: count(l, 'pending', 'perlu_klarifikasi'), menungguBayar: count(l, 'menunggu_pembayaran'), diproses: count(l, 'diproses', 'dikirim'),
       terbaru: [...l].sort((a, b) => b.tanggal.localeCompare(a.tanggal)).slice(0, 5) }
   }),
   admin: () => mockRequest(() => {
+    sweepExpired()
     const l = db.orders.get()
-    return { pending: count(l, 'pending'), klarifikasi: count(l, 'perlu_klarifikasi'), verifikasi: count(l, 'menunggu_verifikasi'), diproses: count(l, 'diproses'), dikirim: count(l, 'dikirim'),
+    // Termasuk bukti pelunasan (pesanan tetap berstatus Diproses).
+    const verifikasi = db.payments.get().filter((p) => p.status === 'menunggu').length
+    return { pending: count(l, 'pending'), klarifikasi: count(l, 'perlu_klarifikasi'), verifikasi, diproses: count(l, 'diproses'), dikirim: count(l, 'dikirim'),
       stokRendah: db.products.get().filter((p) => p.stok <= p.stokMinimum) }
   }),
 
   finance: (from?: string, to?: string, by: 'hari' | 'bulan' = 'bulan') => mockRequest(() => {
-    const income: Tx[] = paid(from, to).map((o) => ({ id: o.kode, tanggal: o.diverifikasiPada!, jenis: 'pemasukan', deskripsi: `Pembayaran ${o.kode}`, jumlah: o.hargaFinal ?? 0 }))
-    const exp: Tx[] = db.expenses.get().filter((e) => inRange(e.tanggal, from, to)).map((e) => ({ id: e.id, tanggal: e.tanggal, jenis: 'pengeluaran', deskripsi: e.deskripsi, jumlah: e.jumlah }))
+    // Kas masuk = uang yang benar-benar diterima (per pembayaran, termasuk DP & pelunasan).
+    const tahap = { lunas: 'Pembayaran', dp: 'DP', pelunasan: 'Pelunasan' } as const
+    const income: Tx[] = db.payments.get().filter((p) => p.status === 'diterima' && p.diprosesPada && inRange(p.diprosesPada, from, to))
+      .map((p) => ({ id: p.id, tanggal: p.diprosesPada!, jenis: 'pemasukan', deskripsi: `${tahap[p.tahap]} ${p.orderKode} (${p.noInvoice})`, jumlah: p.nominalDiterima ?? p.nominal }))
+    const exp: Tx[] = [
+      ...db.expenses.get().filter((e) => inRange(e.tanggal, from, to)).map((e): Tx => ({ id: e.id, tanggal: e.tanggal, jenis: 'pengeluaran', deskripsi: e.deskripsi, jumlah: e.jumlah })),
+      ...db.refunds.get().filter((r) => inRange(r.waktu, from, to)).map((r): Tx => ({ id: r.id, tanggal: r.waktu, jenis: 'pengeluaran', deskripsi: `Refund ${r.orderKode}`, jumlah: r.jumlah, refund: true })),
+    ]
     const tx = [...income, ...exp].sort((a, b) => b.tanggal.localeCompare(a.tanggal))
     const series = new Map<string, { in: number; out: number }>()
     tx.forEach((t) => { const k = jktDate(t.tanggal).slice(0, by === 'bulan' ? 7 : 10); const s = series.get(k) ?? { in: 0, out: 0 }; t.jenis === 'pemasukan' ? (s.in += t.jumlah) : (s.out += t.jumlah); series.set(k, s) })

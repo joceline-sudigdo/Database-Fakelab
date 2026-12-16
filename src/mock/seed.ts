@@ -1,7 +1,8 @@
 import { mockDiscountTiers, mockFabrics, mockPrintSizes, mockProducts, mockSettings, mockTechniques } from './data'
 import { estimatePrice } from '@/utils/pricing'
 import { emptySizes, isSized } from '@/utils/labels'
-import type { CartItem, CustomizerConfig, Expense, Order, OrderMode, OrderStatus, PrintArea, PrintSize, StatusEntry } from '@/types'
+import { dpAmount } from '@/utils/payment'
+import type { CartItem, CustomizerConfig, Expense, Invoice, Order, OrderMode, OrderStatus, Payment, PaymentAccount, PaymentSettings, PaymentStage, PrintArea, PrintSize, StatusEntry } from '@/types'
 
 function item(id: string, productId: string, qty: number, o: { fabric?: string; tech?: string; ps?: PrintSize; area?: PrintArea } = {}): CartItem {
   const m = Math.floor(qty / 2)
@@ -37,12 +38,12 @@ function order(kode: string, d: string, status: OrderStatus, items: CartItem[], 
     // catatanNego juga dipakai untuk catatan klarifikasi dari admin
     catatanNego: status === 'perlu_klarifikasi' ? 'File logo buram, mohon kirim ulang versi resolusi tinggi.' : '',
     diverifikasiPada: paid ? at(d, 1) : undefined,
-    bukti: status === 'menunggu_verifikasi' ? { fileName: 'bukti-transfer.jpg', mime: 'image/jpeg', uploadedAt: at(d, 1), status: 'menunggu' } : undefined,
+    lunasPada: paid && status !== 'diproses' ? at(d, 1) : undefined,
     riwayat,
   }
 }
 
-export const seedOrders = (): Order[] => [
+const rawOrders = (): Order[] => [
   order('FL-260815-0001', '2026-08-15', 'selesai', [item('a', 'p-tshirt', 60)], 'langsung_bayar', true),
   order('FL-260910-0002', '2026-09-10', 'selesai', [item('b', 'p-cap', 36, { tech: 't-hd3d', ps: 'LOGO', fabric: 'f-twill' })], 'langsung_bayar', true),
   order('FL-261001-0008', '2026-10-01', 'dibatalkan', [item('c', 'p-pants', 12, { fabric: 'f-drill' })]),
@@ -54,6 +55,55 @@ export const seedOrders = (): Order[] => [
   order('FL-261124-0009', '2026-11-24', 'perlu_klarifikasi', [item('i', 'p-tumbler', 30, { fabric: 'f-stainless', tech: 't-laser', ps: 'LOGO' })], 'mau_nawar'),
   order('FL-261126-0010', '2026-11-26', 'dikirim', [item('j', 'p-hoodie', 24, { fabric: 'f-fleece', tech: 't-bordir', ps: 'LOGO', area: 'left_chest' })], 'langsung_bayar', true),
 ]
+
+// ── Pembayaran contoh ────────────────────────────────────────────────────────
+export const seedPaymentSettings = (): PaymentSettings => ({ batasBayarJam: 24, dpPersen: 50, minimalDp: 1000000 })
+export const seedAccounts = (): PaymentAccount[] => [
+  { id: 'acc-bca', metode: 'bank', nama: 'BCA', nomor: '1234567890', atasNama: 'FAKELAB (contoh)', aktif: true },
+  { id: 'acc-mandiri', metode: 'bank', nama: 'Mandiri', nomor: '1300012345678', atasNama: 'FAKELAB (contoh)', aktif: true },
+  { id: 'acc-qris', metode: 'qris', nama: 'QRIS FAKELAB', nomor: 'NMID ID1026000000001', atasNama: 'FAKELAB (contoh)', aktif: true },
+]
+
+/** Kode unik deterministik supaya tabel pesanan & pembayaran tetap konsisten walau di-seed terpisah. */
+const kodeUnik = (kode: string) => ((Number(kode.slice(-4)) * 137) % 499) + 1
+
+function build() {
+  const st = seedPaymentSettings()
+  const orders = rawOrders(); const payments: Payment[] = []
+  const pay = (o: Order, tahap: PaymentStage, inv: Invoice, status: Payment['status'], waktu: string, extra: Partial<Payment> = {}) => payments.push({
+    id: `pay-${o.kode.slice(-4)}-${payments.length + 1}`, orderKode: o.kode, noInvoice: inv.no, tahap, nominal: inv.nominalDasar - inv.kodeUnik,
+    accountId: tahap === 'dp' ? 'acc-qris' : 'acc-bca', bukti: { fileName: 'bukti-transfer.jpg', mime: 'image/jpeg' }, status, dibuat: waktu,
+    ...(status === 'diterima' ? { nominalDiterima: inv.nominalDasar - inv.kodeUnik, diprosesPada: waktu, diprosesOleh: 'Admin FAKELAB' } : {}), ...extra,
+  })
+  orders.forEach((o, i) => {
+    if (o.hargaFinal === null) return
+    const d = o.tanggal.slice(0, 10)
+    const inv = (tahap: PaymentStage, nominalDasar: number, n: number): Invoice => ({
+      no: `INV-${d.slice(2, 4)}${d.slice(5, 7)}-${String(i * 2 + n).padStart(4, '0')}`, termin: tahap === 'lunas' ? 'lunas' : 'dp', tahap, nominalDasar,
+      kodeUnik: kodeUnik(o.kode), dibuat: o.tanggal, jatuhTempo: at(d, 1), diperpanjang: 0,
+    })
+    if (o.kode === 'FL-261020-0004') {
+      // Contoh termin DP: DP sudah diterima, pelunasan masih terbuka.
+      const dp = inv('dp', dpAmount(o.hargaFinal, st), 1)
+      pay(o, 'dp', dp, 'diterima', at(d, 1))
+      o.tagihan = { ...inv('pelunasan', o.hargaFinal - dp.nominalDasar, 2), dibuat: at(d, 1), jatuhTempo: at(d, 8) }
+      o.riwayat.find((r) => r.status === 'diproses')!.catatan = 'DP diverifikasi, produksi dimulai'
+      return
+    }
+    o.tagihan = inv('lunas', o.hargaFinal, 1)
+    if (o.diverifikasiPada) pay(o, 'lunas', o.tagihan, 'diterima', o.diverifikasiPada)
+    if (o.status === 'menunggu_verifikasi') {
+      pay(o, 'lunas', o.tagihan, 'ditolak', at(d, 0.5), { diprosesPada: at(d, 0.6), diprosesOleh: 'Admin FAKELAB', alasan: 'Nominal transfer kurang Rp 10.000' })
+      pay(o, 'lunas', o.tagihan, 'menunggu', at(d, 1))
+    }
+    if (o.status === 'menunggu_pembayaran') o.tagihan.jatuhTempo = new Date(Date.now() + 20 * 3600000).toISOString()
+    if (o.status === 'dibatalkan') o.riwayat[o.riwayat.length - 1].catatan = `Tagihan ${o.tagihan.no} kedaluwarsa (dibatalkan otomatis)`
+  })
+  return { orders, payments }
+}
+
+export const seedOrders = (): Order[] => build().orders
+export const seedPayments = (): Payment[] => build().payments
 
 export const seedExpenses = (): Expense[] => [
   { id: 'x1', tanggal: '2026-08-05', deskripsi: 'Tinta plastisol', jumlah: 1800000 },

@@ -7,9 +7,9 @@ import type { OrderMode, OrderStatus, StatusEntry } from '@/types'
 export const statusInfo: Record<OrderStatus, string> = {
   pending: 'Spesifikasi & desain sedang ditinjau admin. Harga final ditetapkan setelah negosiasi.',
   perlu_klarifikasi: 'Admin butuh data tambahan sebelum pesanan bisa dilanjutkan.',
-  menunggu_pembayaran: 'Harga final sudah ditetapkan. Silakan transfer dan unggah bukti pembayaran.',
+  menunggu_pembayaran: 'Tagihan sudah terbit. Transfer sesuai nominal (termasuk kode unik) sebelum jatuh tempo, lalu unggah bukti.',
   menunggu_verifikasi: 'Bukti pembayaran diterima dan sedang dicek admin.',
-  diproses: 'Pembayaran terverifikasi. Screen diafdruk, tinta diracik, lalu dicetak dan di-curing.',
+  diproses: 'Pembayaran (atau DP) terverifikasi. Screen diafdruk, tinta diracik, lalu dicetak dan di-curing.',
   dikirim: 'Pesanan lolos QC, dikemas, dan dikirim atau siap diambil di workshop.',
   selesai: 'Pesanan sudah diterima. Terima kasih sudah mencetak di FAKELAB!',
   dibatalkan: 'Pesanan ini dibatalkan.',

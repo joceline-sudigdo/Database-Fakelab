@@ -55,16 +55,47 @@ export interface PortfolioItem {
 }
 
 export interface Address { nama: string; telepon: string; alamat: string; kota: string; kodePos: string }
-export interface PaymentProof {
-  fileName: string; mime: string; uploadedAt: string; dataUrl?: string
-  status: 'menunggu' | 'diterima' | 'ditolak'; alasan?: string
+// ── Modul pembayaran (pengganti payment gateway) ──────────────────────────────
+/** lunas = bayar penuh sekali; dp = uang muka lalu pelunasan sebelum dikirim. */
+export type PaymentTerm = 'lunas' | 'dp'
+export type PaymentStage = 'lunas' | 'dp' | 'pelunasan'
+export type PaymentMethod = 'bank' | 'qris' | 'ewallet'
+export type PaymentStatus = 'menunggu' | 'diterima' | 'ditolak'
+
+/** Rekening / kanal tujuan pembayaran yang dikelola owner. */
+export interface PaymentAccount {
+  id: string; metode: PaymentMethod; nama: string; nomor: string; atasNama: string; aktif: boolean
+  /** Gambar QRIS statis milik mitra (data URL kecil). */
+  gambar?: string
 }
+export interface PaymentSettings { batasBayarJam: number; dpPersen: number; minimalDp: number }
+
+/** Tagihan aktif sebuah pesanan. Dibuat saat pesanan masuk "Menunggu Pembayaran". */
+export interface Invoice {
+  no: string; termin: PaymentTerm; tahap: PaymentStage
+  /** Nominal tahap ini sebelum dikurangi kode unik. */
+  nominalDasar: number; kodeUnik: number
+  dibuat: string; jatuhTempo: string; diperpanjang: number
+}
+/** Satu kali percobaan pembayaran (satu bukti transfer). Riwayat tidak pernah dihapus. */
+export interface Payment {
+  id: string; orderKode: string; noInvoice: string; tahap: PaymentStage
+  /** Nominal yang harus ditransfer (sudah dikurangi kode unik). */
+  nominal: number; accountId: string
+  bukti: { fileName: string; mime: string; dataUrl?: string }
+  status: PaymentStatus; dibuat: string
+  nominalDiterima?: number; diprosesPada?: string; diprosesOleh?: string; alasan?: string
+}
+export interface Refund { id: string; orderKode: string; jumlah: number; alasan: string; waktu: string; oleh: string }
+
 export interface StatusEntry { status: OrderStatus; waktu: string; catatan?: string }
 export interface Order {
   kode: string; userId: string; customerNama: string; tanggal: string
   mode: OrderMode; status: OrderStatus; items: CartItem[]; alamat: Address; catatan: string
   estimasiTotal: number; hargaFinal: number | null; catatanNego: string
-  bukti?: PaymentProof; diverifikasiPada?: string; riwayat: StatusEntry[]
+  /** diverifikasiPada = pembayaran pertama (DP/lunas) diterima, syarat produksi.
+   *  lunasPada = seluruh tagihan lunas, syarat dikirim/selesai. */
+  tagihan?: Invoice; diverifikasiPada?: string; lunasPada?: string; riwayat: StatusEntry[]
 }
 export interface Expense { id: string; tanggal: string; deskripsi: string; jumlah: number }
 export interface StockLog { id: string; productId: string; delta: number; catatan: string; waktu: string }

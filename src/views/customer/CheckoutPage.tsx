@@ -130,7 +130,7 @@ export default function CheckoutPage() {
             <p className="font-mono text-[11px] font-bold uppercase tracking-widest">ⓘ {mode === 'mau_nawar' ? 'Belum ada pembayaran di tahap ini' : 'Pembayaran setelah pesanan dibuat'}</p>
             <p className="mt-1 text-muted-foreground">{mode === 'mau_nawar'
               ? 'Admin akan meninjau spesifikasi dan menghubungimu via WhatsApp untuk menetapkan harga final.'
-              : 'Setelah pesanan dibuat, transfer sesuai harga lalu unggah bukti di halaman detail pesanan untuk diverifikasi admin.'}</p>
+              : 'Setelah pesanan dibuat, tagihan dengan kode unik langsung terbit. Pilih bayar penuh atau DP, transfer sebelum jatuh tempo, lalu unggah bukti di halaman detail pesanan.'}</p>
           </div>
         </form>
       </section>
