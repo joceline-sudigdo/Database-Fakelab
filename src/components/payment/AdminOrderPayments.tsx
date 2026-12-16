@@ -14,8 +14,10 @@ import { amountDue, openStage, received, stageLabel } from '@/utils/payment'
 import type { Order } from '@/types'
 
 /** Panel pembayaran di detail pesanan admin: tagihan, antrean bukti, perpanjangan, refund. */
-export default function AdminOrderPayments({ order, onChange }: { order: Order; onChange: () => void }) {
-  const d = useAsync(() => paymentService.forOrder(order.kode), [order.kode, order.riwayat.length])
+export default function AdminOrderPayments({ order: base, onChange }: { order: Order; onChange: () => void }) {
+  const d = useAsync(() => paymentService.forOrder(base.kode), [base.kode, base.riwayat.length])
+  // Mode API: status, total, dan tagihan dari database menimpa data pesanan.
+  const order: Order = d.data?.orderDb ? { ...base, ...d.data.orderDb } : base
   const oleh = useAuthStore((s) => s.user?.nama ?? 'Admin')
   const { flash, node } = useFlash()
   const [jumlah, setJumlah] = useState('')

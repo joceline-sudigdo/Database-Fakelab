@@ -73,21 +73,31 @@ customerPaymentRouter.get('/payment-accounts', h(async (_req, res) => {
 
 customerPaymentRouter.get('/orders/:kode/invoice', requireAuth, h(async (req, res) => {
   const order = await loadOrder(req, String(req.params.kode))
-  const [invoices, payments, summary, minDp] = await Promise.all([
+  const [invoices, payments, summary, settings, refunds] = await Promise.all([
     read(Prisma.sql`SELECT ${INVOICE_COLS} FROM invoices i WHERE i.order_id = ${order.id} ORDER BY i.dibuat_pada`),
     read(Prisma.sql`
-      SELECT ${PAYMENT_COLS} FROM payments p
+      SELECT ${PAYMENT_COLS}, i.no AS invoice_no, i.tahap::text AS tahap, i.nominal_tagihan FROM payments p
         JOIN invoices i ON i.id = p.invoice_id
         JOIN payment_accounts pa ON pa.id = p.account_id
         LEFT JOIN users us ON us.id = p.diproses_oleh
        WHERE i.order_id = ${order.id} ORDER BY p.diajukan_pada DESC`),
-    read(Prisma.sql`SELECT total, total_diterima, total_refund, sisa, status_bayar FROM v_order_payment WHERE order_id = ${order.id}`),
-    read<{ v: number }[]>(Prisma.sql`SELECT COALESCE(fn_setting('minimal_dp'), '0')::int AS v`),
+    read<Row[]>(Prisma.sql`
+      SELECT total, total_diterima, total_refund, sisa, status_bayar,
+             (SELECT max(lunas_pada) FROM invoices WHERE order_id = ${order.id} AND status = 'lunas') AS lunas_terakhir
+        FROM v_order_payment WHERE order_id = ${order.id}`),
+    read<{ dpPersen: number; minimalDp: number; batasBayarJam: number }[]>(Prisma.sql`
+      SELECT COALESCE(fn_setting('dp_persen'), '50')::int AS dp_persen, COALESCE(fn_setting('minimal_dp'), '0')::int AS minimal_dp,
+             COALESCE(fn_setting('batas_bayar_jam'), '24')::int AS batas_bayar_jam`),
+    read(Prisma.sql`
+      SELECT r.id, r.jumlah, r.alasan, r.tujuan, r.waktu, u.nama AS dibuat_oleh_nama
+        FROM refunds r LEFT JOIN users u ON u.id = r.dibuat_oleh WHERE r.order_id = ${order.id} ORDER BY r.waktu DESC`),
   ])
   const terbuka = (invoices as Row[]).find((i) => i.status === 'terbuka') ?? null
-  const opsiDp = Boolean(terbuka && ['penuh', 'dp'].includes(String(terbuka.tahap)) && order.total >= minDp[0].v)
-  res.json({ data: { order: { kode: order.kode, status: order.status, total: order.total }, tagihanTerbuka: terbuka,
-                     tagihan: invoices, pembayaran: payments, ringkasan: summary[0] ?? null, opsiDp } })
+  const opsiDp = Boolean(terbuka && ['penuh', 'dp'].includes(String(terbuka.tahap)) && order.total >= settings[0].minimalDp)
+  const ring = summary[0] ?? null
+  const lunasPada = ring && ring.statusBayar === 'lunas' ? ring.lunasTerakhir : null
+  res.json({ data: { order: { kode: order.kode, status: order.status, total: order.total, lunasPada }, tagihanTerbuka: terbuka,
+                     tagihan: invoices, pembayaran: payments, refund: refunds, ringkasan: ring, pengaturan: settings[0], opsiDp } })
 }))
 
 customerPaymentRouter.patch('/orders/:kode/invoice/term', requireAuth, h(async (req, res) => {
@@ -183,7 +193,7 @@ function paymentFilters(query: Request['query']) {
   if (query.accountId !== undefined) parts.push(Prisma.sql`p.account_id = ${intParam(String(query.accountId), 'accountId')}`)
   return Prisma.sql`
     SELECT ${PAYMENT_COLS}, i.no AS invoice_no, i.tahap::text AS tahap, i.nominal_tagihan,
-           o.kode AS order_kode, cu.nama AS pelanggan
+           o.kode AS order_kode, o.status::text AS order_status, cu.nama AS pelanggan
       FROM payments p
       JOIN invoices i ON i.id = p.invoice_id
       JOIN orders o ON o.id = i.order_id
@@ -208,7 +218,12 @@ adminPaymentRouter.get('/payments/summary', h(async (_req, res) => {
            (SELECT COALESCE(sum(nominal_diterima), 0)::bigint FROM payments
              WHERE status = 'diterima' AND diproses_pada::date = current_date) AS diterima_hari_ini,
            (SELECT COALESCE(sum(sisa), 0)::bigint FROM v_receivables) AS piutang,
-           (SELECT count(*)::int FROM v_receivables WHERE terlambat) AS piutang_terlambat`)
+           (SELECT count(*)::int FROM v_receivables WHERE terlambat) AS piutang_terlambat,
+           (SELECT COALESCE(sum(nominal_diterima), 0)::bigint FROM payments
+             WHERE status = 'diterima' AND date_trunc('month', diproses_pada) = date_trunc('month', now())) AS diterima_bulan_ini,
+           (SELECT COALESCE(json_agg(json_build_object('kode', o.kode, 'customerNama', u.nama, 'jatuhTempo', i.jatuh_tempo) ORDER BY i.jatuh_tempo), '[]')
+              FROM invoices i JOIN orders o ON o.id = i.order_id JOIN users u ON u.id = o.user_id
+             WHERE i.status = 'terbuka' AND o.status = 'menunggu_pembayaran' AND i.jatuh_tempo < now() + interval '6 hours') AS segera_jatuh_tempo`)
   res.json({ data: s })
 }))
 
@@ -267,7 +282,11 @@ adminPaymentRouter.patch('/invoices/:no/extend', h(async (req, res) => {
 // Owner (mount di /api/owner)
 // ---------------------------------------------------------------------------
 export const ownerPaymentRouter = Router()
-for (const p of ['/refunds', '/payment-accounts', '/payment-settings', '/reports/cash']) {
+// Daftar refund boleh dilihat admin (tab Refund di halaman Pembayaran); mencatat refund tetap khusus owner.
+ownerPaymentRouter.get('/refunds', requireRole('admin', 'owner'))
+ownerPaymentRouter.get('/refunds/candidates', requireRole('admin', 'owner'))
+ownerPaymentRouter.post('/refunds', requireRole('owner'))
+for (const p of ['/payment-accounts', '/payment-settings', '/reports/cash']) {
   ownerPaymentRouter.use(p, requireRole('owner'))
 }
 
@@ -292,7 +311,7 @@ ownerPaymentRouter.post('/refunds', h(async (req, res) => {
     orderKode: z.string().min(1),
     jumlah: z.number().int().positive(),
     alasan: z.string().trim().min(1).max(500),
-    tujuan: z.string().trim().min(1).max(150),
+    tujuan: z.string().trim().min(1).max(150).optional().default('Rekening pelanggan'),
   }).parse(req.body)
   const row = await withActor(req.user!.id, null, (tx) => q(tx, Prisma.sql`
     INSERT INTO refunds(order_id, jumlah, alasan, tujuan, dibuat_oleh)

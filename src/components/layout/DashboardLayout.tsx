@@ -6,6 +6,7 @@ import NavLink from './NavLink'
 import Logo from './Logo'
 import { Ticker } from './Navbar'
 import { useAuthStore } from '@/stores/authStore'
+import { authService } from '@/services/auth.service'
 
 type Nav = { to: string; label: string }[]
 const customerNav: Nav = [
@@ -33,7 +34,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     : user?.role === 'owner' ? [{ title: 'Operasional', items: adminNav }, { title: 'Owner', items: ownerNav }] : [{ items: adminNav }]
   const link = ({ isActive }: { isActive: boolean }) =>
     `block whitespace-nowrap border-l-4 px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-widest transition-colors ${isActive ? 'border-primary bg-primary/10 text-foreground' : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'}`
-  const out = () => { logout(); router.push('/') }
+  const out = () => { void authService.logout(); logout(); router.push('/') }
 
   return (
     <div className="min-h-screen">

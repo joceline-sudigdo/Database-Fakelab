@@ -2,6 +2,8 @@
 // Alur: tagihan (kode unik + jatuh tempo) → pelanggan transfer & unggah bukti → admin mencocokkan
 // nominal dengan mutasi rekening → pesanan lanjut. Mendukung termin DP + pelunasan dan refund.
 import { ApiError, mockRequest } from './api'
+import { USE_API } from './http'
+import { paymentApi } from './payment.api'
 import { db } from '@/mock/db'
 import { issueInvoice, mutateOrder, pushNote, pushStatus, sweepExpired } from './orderCore'
 import { amountDue, canDp, openStage, received } from '@/utils/payment'
@@ -18,12 +20,12 @@ const findPayment = (id: string) => {
 }
 const refundedFor = (kode: string) => db.refunds.get().filter((r) => r.orderKode === kode).reduce((s, r) => s + r.jumlah, 0)
 
-export const paymentService = {
+const mockPaymentService = {
   // ── Pelanggan ──────────────────────────────────────────────────────────────
   forOrder: (kode: string) => mockRequest(() => {
     sweepExpired()
     const payments = db.payments.get().filter((p) => p.orderKode === kode).sort((a, b) => b.dibuat.localeCompare(a.dibuat))
-    return { payments, refunds: db.refunds.get().filter((r) => r.orderKode === kode), accounts: db.paymentAccounts.get(), settings: db.paymentSettings.get() }
+    return { orderDb: undefined as Partial<Order> | undefined, payments, refunds: db.refunds.get().filter((r) => r.orderKode === kode), accounts: db.paymentAccounts.get() as (PaymentAccount & { punyaQrisDinamis?: boolean })[], settings: db.paymentSettings.get() }
   }),
 
   /** Pelanggan memilih bayar penuh atau DP, selama belum ada pembayaran untuk tagihan ini. */
@@ -35,7 +37,7 @@ export const paymentService = {
   })),
 
   /** Pelanggan mengirim bukti. Nominal tidak diterima dari pelanggan: diambil dari tagihan aktif. */
-  submit: (kode: string, p: { accountId: string; fileName: string; mime: string; size: number; dataUrl?: string }) => mockRequest<Payment>(() => {
+  submit: (kode: string, p: { accountId: string; fileName: string; mime: string; size: number; dataUrl?: string; file?: File }) => mockRequest<Payment>(() => {
     sweepExpired()
     let created!: Payment
     mutateOrder(kode, (o) => {
@@ -170,3 +172,12 @@ export const paymentService = {
     db.paymentSettings.set(s); return true
   }),
 }
+
+// Mode mock tidak punya QRIS dinamis dan bukti disimpan sebagai data URL di localStorage.
+const mockExtras = {
+  qris: async (_kode: string, _accountId: string) => ({ payload: null as string | null, gambarUrl: null as string | null, nominalTagihan: 0, invoiceNo: '' }),
+  proofUrl: async (id: string) => db.payments.get().find((p) => p.id === id)?.bukti.dataUrl ?? '',
+}
+
+/** Pilih implementasi: NEXT_PUBLIC_USE_API=true → backend + Supabase, selain itu mock localStorage. */
+export const paymentService = USE_API ? paymentApi : { ...mockPaymentService, ...mockExtras }

@@ -19,7 +19,10 @@ export default function InvoicePage() {
   const user = useAuthStore((s) => s.user)!
   const d = useAsync(async () => {
     const order = await orderService.get(kode)
-    return order && (order.userId === user.id || user.role !== 'customer') ? { order, ...(await paymentService.forOrder(kode)) } : undefined
+    if (!order || (order.userId !== user.id && user.role === 'customer')) return undefined
+    // Mode API: status, total, dan tagihan diambil dari database (orderDb) menimpa data pesanan.
+    const { orderDb, ...pay } = await paymentService.forOrder(kode)
+    return { order: { ...order, ...orderDb } as typeof order, ...pay }
   }, [kode])
   const lk = useLookups()
 

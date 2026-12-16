@@ -2,6 +2,11 @@
 const nextConfig = {
   reactStrictMode: true,
   transpilePackages: ['three'],
+  // Mode API (NEXT_PUBLIC_USE_API=true): /api/* diteruskan ke backend Express agar cookie sesi tetap di domain FE.
+  async rewrites() {
+    const backend = process.env.BACKEND_URL
+    return backend ? [{ source: '/api/:path*', destination: `${backend.replace(/\/$/, '')}/api/:path*` }] : []
+  },
   // URL lama panel owner dipindah ke panel admin (menu khusus owner).
   async redirects() {
     return [

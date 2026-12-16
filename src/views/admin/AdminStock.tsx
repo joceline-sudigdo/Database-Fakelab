@@ -7,8 +7,15 @@ import { useFlash } from '@/hooks/useFlash'
 import { catalogService } from '@/services/catalog.service'
 import { formatTanggalJam } from '@/utils/format'
 import { inputCls } from '@/utils/labels'
+import MaterialStockPanel from '@/components/stock/MaterialStockPanel'
+import { USE_API } from '@/services/http'
 
+/** Mode API: stok per bahan dari database. Mode mock: stok per produk (prototipe lama). */
 export default function AdminStock() {
+  return USE_API ? <MaterialStockPanel /> : <ProductStockMock />
+}
+
+function ProductStockMock() {
   const prods = useAsync(() => catalogService.list(), [])
   const logs = useAsync(() => catalogService.stockLogs(), [])
   const [pid, setPid] = useState('')

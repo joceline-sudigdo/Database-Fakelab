@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { inputCls } from '@/utils/labels'
 import { formatRupiah } from '@/utils/format'
 import { paymentService } from '@/services/payment.service'
@@ -13,6 +13,14 @@ export default function PaymentReview({ payment, onDone }: { payment: Payment; o
   const [paksa, setPaksa] = useState(false)
   const [alasan, setAlasan] = useState('')
   const [busy, setBusy] = useState(false)
+  // Mode API: bukti ada di Storage privat → minta tautan bertanda tangan (5 menit).
+  const [proof, setProof] = useState<string | undefined>(payment.bukti.dataUrl)
+  useEffect(() => {
+    if (payment.bukti.dataUrl) return
+    let alive = true
+    paymentService.proofUrl(payment.id).then((u) => { if (alive && u) setProof(u) }).catch(() => undefined)
+    return () => { alive = false }
+  }, [payment.id, payment.bukti.dataUrl])
   const n = Number(nominal)
   const beda = !!nominal && n !== payment.nominal
 
@@ -23,9 +31,11 @@ export default function PaymentReview({ payment, onDone }: { payment: Payment; o
 
   return (
     <div className="space-y-3 border-2 border-warning p-3 text-sm">
-      {payment.bukti.dataUrl
-        ? <img src={payment.bukti.dataUrl} alt={`Bukti ${payment.noInvoice}`} className="max-h-72 border border-border" />
-        : <p className="text-xs text-muted-foreground">{payment.bukti.fileName} · pratinjau tidak tersedia (PDF atau file besar belum disimpan di versi mock).</p>}
+      {proof && payment.bukti.mime.startsWith('image/')
+        ? <a href={proof} target="_blank" rel="noreferrer"><img src={proof} alt={`Bukti ${payment.noInvoice}`} className="max-h-72 border border-border" /></a>
+        : proof
+          ? <a href={proof} target="_blank" rel="noreferrer" className="text-xs text-primary underline">Buka bukti {payment.bukti.fileName}</a>
+          : <p className="text-xs text-muted-foreground">{payment.bukti.fileName} · pratinjau tidak tersedia (PDF atau file besar belum disimpan di versi mock).</p>}
       <p>Tagihan: <b className="font-mono">{formatRupiah(payment.nominal)}</b></p>
       <label className="block"><span className="label-tech">Nominal masuk di mutasi rekening</span>
         <input className={inputCls + ' mt-1'} inputMode="numeric" value={nominal} onChange={(e) => { setNominal(e.target.value.replace(/\D/g, '')); setPaksa(false) }} /></label>
