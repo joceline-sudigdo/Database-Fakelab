@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   openGraph: { type: 'website', locale: 'id_ID', siteName: 'FAKELAB' },
 }
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#ffffff' }
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#ffffff' }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

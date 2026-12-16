@@ -52,7 +52,7 @@ export default function OrderDetailPage() {
               )}
               <section className="panel p-5">
                 <div className="mb-4 flex items-center justify-between border-b-2 border-border pb-3">
-                  <h2 className="text-2xl">Log tahapan pesanan</h2><span className="label-tech">[ {order.riwayat.length} entri ]</span>
+                  <h2 className="text-2xl">Log tahapan pesanan</h2><span className="label-tech shrink-0 whitespace-nowrap">[ {order.riwayat.length} entri ]</span>
                 </div>
                 <OrderTimeline riwayat={order.riwayat} mode={order.mode} status={order.status} />
               </section>

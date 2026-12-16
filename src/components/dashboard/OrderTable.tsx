@@ -12,13 +12,16 @@ export default function OrderTable({ orders, base, admin, footer, bare }: { orde
       <ul className="divide-y divide-border border-y border-border md:hidden">
         {orders.map((o) => (
           <li key={o.kode}>
-            <Link href={`${base}/${o.kode}`} className="flex items-start justify-between gap-3 px-4 py-4 hover:bg-muted/50">
-              <span className="min-w-0 space-y-1">
-                <span className="block font-code font-bold">{o.kode}</span>
-                <span className="block text-xs text-muted-foreground">{formatTanggal(o.tanggal)}{admin && <> · {o.customerNama}</>}{admin && <> · {o.mode === 'mau_nawar' ? 'Nego' : 'Langsung'}</>}</span>
-                <span className="block text-sm font-semibold">{o.hargaFinal !== null ? formatRupiah(o.hargaFinal) : <>{formatRupiah(o.estimasiTotal)} <span className="font-normal text-muted-foreground">(est.)</span></>}</span>
+            <Link href={`${base}/${o.kode}`} className="block space-y-1.5 px-4 py-4 hover:bg-muted/50">
+              <span className="flex items-center justify-between gap-3">
+                <span className="min-w-0 truncate whitespace-nowrap font-code font-bold">{o.kode}</span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-label="Detail" />
               </span>
-              <span className="flex shrink-0 flex-col items-end gap-2"><StatusBadge s={o.status} /><ArrowRight className="h-4 w-4 text-muted-foreground" aria-label="Detail" /></span>
+              <span className="block text-xs text-muted-foreground">{formatTanggal(o.tanggal)}{admin && <> · {o.customerNama}</>}{admin && <> · {o.mode === 'mau_nawar' ? 'Nego' : 'Langsung'}</>}</span>
+              <span className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold">{o.hargaFinal !== null ? formatRupiah(o.hargaFinal) : <>{formatRupiah(o.estimasiTotal)} <span className="font-normal text-muted-foreground">(est.)</span></>}</span>
+                <StatusBadge s={o.status} />
+              </span>
             </Link>
           </li>
         ))}

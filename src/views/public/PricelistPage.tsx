@@ -17,7 +17,7 @@ const Table = ({ judul, rows }: { judul: string; rows: [string, string][] }) => 
   <div className="panel p-5">
     <h3 className="font-bold">{judul}</h3>
     <dl className="mt-3 divide-y divide-border text-sm">
-      {rows.map(([a, b]) => <div key={a} className="flex justify-between gap-4 py-2"><dt className="text-muted-foreground">{a}</dt><dd className="text-right font-mono">{b}</dd></div>)}
+      {rows.map(([a, b]) => <div key={a} className="flex justify-between gap-4 py-2"><dt className="text-muted-foreground">{a}</dt><dd className="shrink-0 whitespace-nowrap text-right font-mono">{b}</dd></div>)}
     </dl>
   </div>
 )
@@ -54,7 +54,7 @@ export default function PricelistPage() {
   return (
     <>
       <PageHeader judul="Pricelist & Simulasi" deskripsi="Semua angka di halaman ini adalah estimasi. Harga final ditetapkan admin saat pesanan dikonfirmasi." />
-      <section className="mx-auto max-w-7xl space-y-12 px-5 py-10">
+      <section className="mx-auto max-w-7xl space-y-12 px-4 py-10 sm:px-5">
         <AsyncState loading={loading} error={error} onRetry={reload} empty={!prod.data || !opt.data}>
           {prod.data && opt.data && (<>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -70,7 +70,7 @@ export default function PricelistPage() {
               ]} />
             </div>
 
-            <div className="panel grid gap-8 p-6 lg:grid-cols-2">
+            <div className="panel grid gap-8 p-4 sm:p-6 lg:grid-cols-2">
               <div className="space-y-4">
                 <h2 className="text-2xl font-bold">Simulasi harga</h2>
                 <label className="block"><span className="label-tech">Produk</span>
@@ -96,7 +96,7 @@ export default function PricelistPage() {
                       ['Subtotal', formatRupiah(result.grossSubtotal)],
                       ['Diskon grosir', result.vendorPabrik ? 'Negosiasi' : `${result.discountPercent}%`],
                       ['Biaya film & screen', result.filmFee ? formatRupiah(result.filmFee) : 'Gratis'],
-                    ] as [string, string][]).map(([a, b]) => <div key={a} className="flex justify-between py-2"><dt className="text-muted-foreground">{a}</dt><dd className="font-mono">{b}</dd></div>)}
+                    ] as [string, string][]).map(([a, b]) => <div key={a} className="flex justify-between gap-3 py-2"><dt className="text-muted-foreground">{a}</dt><dd className="shrink-0 whitespace-nowrap text-right font-mono">{b}</dd></div>)}
                   </dl>
                 ) : <p className="mt-4 text-sm text-muted-foreground">Isi jumlah yang valid untuk melihat estimasi.</p>}
                 {result && !result.vendorPabrik && <p className="mt-4 text-3xl font-bold">{formatRupiah(result.estimatedTotal)}</p>}

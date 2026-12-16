@@ -63,6 +63,19 @@
   /* Kata aksen: merah, font judul yang sama. Huruf gotik khusus untuk logo. */
   .accent-word { @apply text-primary; }
   .link-underline { @apply underline decoration-1 underline-offset-4 hover:text-primary; }
+
+  /*
+   * Responsif global. Grid tanpa grid-cols-* di HP memakai satu kolom yang boleh menyusut (minmax(0,1fr)),
+   * bukan kolom selebar isi; ini mencegah <select>/tabel/teks panjang mendorong halaman melebar.
+   * Kelas grid-cols-* (utilities) tetap menimpa aturan ini.
+   */
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  img, video { max-width: 100%; }
+}
+
+/* Layar sempit: tombol boleh dua baris daripada keluar dari wadahnya. */
+@media (max-width: 639px) {
+  .btn { white-space: normal; text-align: center; line-height: 1.15; padding-left: 0.875rem; padding-right: 0.875rem; letter-spacing: 0.1em; }
 }
 
 /*
@@ -160,4 +173,29 @@
       radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.16), transparent) right / 0.9rem 100% no-repeat scroll;
     -webkit-overflow-scrolling: touch;
   }
+}
+
+/*
+ * Dashboard di HP (<640px): tabel jadi kartu bertumpuk. Label tiap sel diisi otomatis dari judul kolom
+ * oleh useStackedTables. Hanya layar (bukan cetak), agar invoice/rekap tetap berupa tabel saat dicetak.
+ */
+@media screen and (max-width: 639px) {
+  .stack-tables table { min-width: 0 !important; }
+  .stack-tables thead { display: none; }
+  .stack-tables table, .stack-tables tbody, .stack-tables tfoot, .stack-tables tr, .stack-tables td, .stack-tables th { display: block; width: 100%; }
+  .stack-tables tbody tr, .stack-tables tfoot tr { border-bottom: 1px solid hsl(var(--border)); padding: 0.5rem 0; }
+  .stack-tables td, .stack-tables tbody th {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+    padding: 0.35rem 1rem !important; text-align: right; white-space: normal !important; border: 0 !important;
+  }
+  .stack-tables td::before {
+    content: attr(data-label); flex-shrink: 0; max-width: 45%; text-align: left;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: hsl(var(--muted-foreground));
+  }
+  .stack-tables td[data-label=""]::before, .stack-tables td:not([data-label])::before { display: none; }
+  .stack-tables td[data-label=""], .stack-tables td:not([data-label]) { justify-content: flex-end; }
+  .stack-tables td > input, .stack-tables td > select { max-width: 55%; }
+  /* Sel berisi beberapa elemen (mis. nama + kode): label di atas, isi di bawah. */
+  .stack-tables td:has(> :nth-child(2)) { flex-direction: column; align-items: stretch; gap: 0.15rem; text-align: left; }
+  .stack-tables td:has(> :nth-child(2))::before { max-width: none; }
 }

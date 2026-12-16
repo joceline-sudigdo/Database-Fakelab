@@ -64,7 +64,7 @@ export default function InvoicePage() {
                     <td className="py-2 text-right">{i.estimate.quantity} pcs</td><td className="py-2 text-right">{formatRupiah(i.estimate.estimatedTotal)}</td></tr>
                 })}</tbody>
               </table>
-              <dl className="ml-auto mt-4 max-w-xs space-y-1">
+              <dl className="ml-auto mt-4 max-w-xs space-y-1 [&>div]:gap-3 [&_dd]:shrink-0 [&_dd]:whitespace-nowrap [&_dd]:text-right">
                 <div className="flex justify-between"><dt>Harga final (termasuk ongkir)</dt><dd className="font-bold">{formatRupiah(order.hargaFinal ?? 0)}</dd></div>
                 {ok.map((p) => <div key={p.id} className="flex justify-between text-neutral-600"><dt>{stageLabel[p.tahap]} {formatTanggal(p.diprosesPada!)}</dt><dd>− {formatRupiah(p.nominalDiterima ?? p.nominal)}</dd></div>)}
                 {ok.some((p) => (p.nominalDiterima ?? p.nominal) < (order.hargaFinal ?? 0)) && <div className="flex justify-between text-xs text-neutral-500"><dt>Kode unik ditanggung FAKELAB</dt><dd /></div>}

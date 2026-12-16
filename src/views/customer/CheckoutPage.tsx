@@ -90,7 +90,7 @@ export default function CheckoutPage() {
           <div className="panel-red p-5">
             <p className="label-tech">Estimasi total keseluruhan</p>
             <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-              <p className="font-display text-5xl text-primary md:text-6xl">{formatRupiah(total)}</p>
+              <p className="font-display text-4xl text-primary sm:text-5xl md:text-6xl">{formatRupiah(total)}</p>
               <p className="label-tech text-right">{qty} pcs · rata-rata {formatRupiah(Math.round(total / Math.max(qty, 1)))}/pcs</p>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">Harga final ditetapkan sistem/admin saat pesanan dikonfirmasi.</p>

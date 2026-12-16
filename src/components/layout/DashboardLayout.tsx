@@ -1,16 +1,17 @@
 'use client'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   BookOpen, Boxes, ChevronRight, CreditCard, FolderOpen, History, LayoutDashboard, ListChecks, LogOut, type LucideIcon,
-  ClipboardList, Menu, PieChart, ReceiptText, Shirt, Table2, Users, Wallet, X,
+  ClipboardList, Menu, PieChart, ReceiptText, Shirt, ShoppingBag, Store, Table2, Users, Wallet, X,
 } from 'lucide-react'
 import NavLink from './NavLink'
 import Logo from './Logo'
 import { Ticker } from './Navbar'
 import { useAuthStore } from '@/stores/authStore'
 import { authService } from '@/services/auth.service'
+import { useStackedTables } from '@/hooks/useStackedTables'
 
 type Nav = { to: string; label: string; icon?: LucideIcon }[]
 const customerNav: Nav = [
@@ -51,6 +52,8 @@ function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? ''
   const out = useLogout()
   const owner = user?.role === 'owner'
+  const mainRef = useRef<HTMLElement>(null)
+  useStackedTables(mainRef)
   const groups: { title: string; items: Nav }[] = [
     { title: 'Operasional', items: operasionalNav }, { title: 'Manajemen', items: manajemenNav },
     ...(owner ? [{ title: 'Owner', items: ownerNav }] : []),
@@ -132,7 +135,7 @@ function AdminShell({ children }: { children: ReactNode }) {
             <ReceiptText className="h-4 w-4" aria-hidden /> Panel {owner ? 'owner' : 'admin'}
           </span>
         </header>
-        <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-5 sm:py-8 lg:px-9 lg:py-10">{children}</main>
+        <main ref={mainRef} className="stack-tables mx-auto max-w-[1400px] px-4 py-6 sm:px-5 sm:py-8 lg:px-9 lg:py-10">{children}</main>
       </div>
     </div>
   )
@@ -141,23 +144,32 @@ function AdminShell({ children }: { children: ReactNode }) {
 function CustomerShell({ children }: { children: ReactNode }) {
   const user = useAuthStore((s) => s.user)
   const out = useLogout()
+  const mainRef = useRef<HTMLElement>(null)
+  useStackedTables(mainRef)
   const link = ({ isActive }: { isActive: boolean }) =>
-    `block whitespace-nowrap border-l-4 px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-widest transition-colors ${isActive ? 'border-primary bg-primary/10 text-foreground' : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'}`
+    `block truncate border-l-4 px-3 py-2.5 font-mono text-[11px] font-bold uppercase tracking-widest transition-colors ${isActive ? 'border-primary bg-primary/10 text-foreground' : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'}`
   return (
     <div className="min-h-screen">
       <div className="print:hidden"><Ticker /></div>
       <div className="lg:grid lg:grid-cols-[16rem_1fr] print:block">
       <aside className="print:hidden border-b-2 bg-card lg:min-h-[calc(100vh-1.75rem)] lg:border-b-0 lg:border-r-2">
         <div className="p-4">
-          <Logo sub={false} />
-          <p className="mt-4 border border-border px-2 py-1.5 font-mono text-[10px] uppercase tracking-widest text-muted-foreground"><span className="text-primary">●</span> {user?.nama} · {user?.role}</p>
+          <div className="flex items-center justify-between gap-3">
+            <Logo sub={false} />
+            {/* HP/tablet: jalan pintas kembali ke toko */}
+            <div className="flex items-center gap-1 lg:hidden">
+              <Link href="/katalog" className="flex h-10 items-center gap-1.5 px-2 font-mono text-[11px] font-bold uppercase tracking-widest hover:text-primary"><Store className="h-4 w-4" aria-hidden /> Belanja</Link>
+              <Link href="/keranjang" className="flex h-10 w-10 items-center justify-center hover:text-primary" aria-label="Keranjang"><ShoppingBag className="h-5 w-5" /></Link>
+            </div>
+          </div>
+          <p className="mt-4 truncate border border-border px-2 py-1.5 font-mono text-[10px] uppercase tracking-widest text-muted-foreground"><span className="text-primary">●</span> {user?.nama} · {user?.role}</p>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:overflow-visible" aria-label="Navigasi dashboard">
+        <nav className="grid grid-cols-2 gap-1 px-3 pb-3 sm:flex sm:overflow-x-auto lg:flex-col lg:overflow-visible" aria-label="Navigasi dashboard">
           {customerNav.map((n) => <NavLink key={n.to} href={n.to} className={link}>{n.label}</NavLink>)}
           <button className="btn btn-outline mt-2 hidden lg:flex" onClick={out}><LogOut className="h-4 w-4" /> Keluar</button>
         </nav>
       </aside>
-      <main className="min-w-0 p-5 lg:p-8">
+      <main ref={mainRef} className="stack-tables min-w-0 px-4 py-5 sm:p-5 lg:p-8">
         {children}
         <button className="btn btn-outline mt-8 lg:hidden print:hidden" onClick={out}><LogOut className="h-4 w-4" /> Keluar</button>
       </main>

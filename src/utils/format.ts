@@ -1,7 +1,8 @@
 const TZ = 'Asia/Jakarta'
 
+/** "Rp" + spasi tak-putus (U+00A0): nominal tidak pernah terpecah jadi dua baris di layar sempit. */
 export const formatRupiah = (n: number): string =>
-  'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Math.round(n))
+  'Rp\u00a0' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Math.round(n))
 
 export const formatTanggal = (iso: string | Date): string =>
   new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: TZ }).format(new Date(iso))

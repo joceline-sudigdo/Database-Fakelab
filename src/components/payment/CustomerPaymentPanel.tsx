@@ -98,7 +98,7 @@ export default function CustomerPaymentPanel({ order: base, onChange }: { order:
                 <div className="border-2 border-primary p-4">
                   <p className="label-tech flex flex-wrap justify-between gap-2"><span>{stageLabel[stage]} · {inv.no}</span>
                     <span>Jatuh tempo: <Countdown to={inv.jatuhTempo} /></span></p>
-                  <p className="mt-2 font-display text-4xl" aria-label={`Nominal transfer ${formatRupiah(due)}`}>
+                  <p className="mt-2 whitespace-nowrap font-display text-3xl sm:text-4xl" aria-label={`Nominal transfer ${formatRupiah(due)}`}>
                     {formatRupiah(due).slice(0, -3)}<span className="text-primary">{formatRupiah(due).slice(-3)}</span>
                   </p>
                   <button className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-widest text-primary" onClick={() => copy('nominal', dueStr)}>

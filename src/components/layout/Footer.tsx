@@ -3,7 +3,7 @@ import Logo from './Logo'
 import { categories, categoryLabel } from '@/utils/labels'
 
 const head = 'mb-4 text-xs font-bold uppercase tracking-[0.16em]'
-const item = 'text-sm text-background/70 hover:text-background hover:underline underline-offset-4'
+const item = 'inline-block py-1.5 text-sm text-background/70 sm:py-0.5 hover:text-background hover:underline underline-offset-4'
 
 export default function Footer() {
   return (

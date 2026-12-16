@@ -14,7 +14,7 @@ import { useCartStore } from '@/stores/cartStore'
 import { estimatePrice, minimalFor, totalQty } from '@/utils/pricing'
 import { emptySizes, isSized } from '@/utils/labels'
 import { useStoresHydrated } from '@/stores/hydrationStore'
-import { waLink } from '@/utils/format'
+import { formatRupiah, waLink } from '@/utils/format'
 import type { CustomizerConfig, PrintArea, Product } from '@/types'
 
 const STEPS = ['Produk', 'Teknik sablon', 'Bahan', 'Ukuran']
@@ -135,9 +135,9 @@ export default function CustomizerPage() {
     ? { url: config.artwork.previewUrl, area: config.printArea, sizeCm: derived.sizeCm, transform: config.artworkTransform } : undefined
 
   return (
-    <section className="mx-auto max-w-7xl px-5 py-8">
+    <section className="mx-auto max-w-7xl px-4 pb-28 pt-8 sm:px-5 lg:pb-8">
       <div className="flex flex-wrap items-center gap-3 border-b-2 border-border pb-4">
-        <h1 className="text-4xl md:text-5xl">Studio <span className="accent-word">Lab</span></h1>
+        <h1 className="text-3xl sm:text-4xl md:text-5xl">Studio <span className="accent-word">Lab</span></h1>
         <span className="tag">Status: interactive mockup</span>
         {editingId && <span className="tag-outline">Mode edit keranjang</span>}
       </div>
@@ -146,7 +146,7 @@ export default function CustomizerPage() {
           {product && opt.data && derived && (
             <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
               <div className="lg:sticky lg:top-20 lg:self-start">
-                <ThreeDViewer ref={viewer} modelUrl={product.modelUrl} category={product.kategori} color={config.fabricColor} artwork={artwork} className="h-[55vh] min-h-[22rem]" />
+                <ThreeDViewer ref={viewer} modelUrl={product.modelUrl} category={product.kategori} color={config.fabricColor} artwork={artwork} className="h-[50vh] min-h-[20rem] sm:h-[55vh] sm:min-h-[22rem]" />
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <button className="btn btn-outline" onClick={saveConfig}><Save className="h-4 w-4" /> Simpan</button>
                   <button className="btn btn-primary col-span-2 sm:col-span-1" onClick={orderNow}><ShoppingBag className="h-4 w-4" /> Pesan Sekarang</button>
@@ -173,7 +173,7 @@ export default function CustomizerPage() {
                 <ol className="grid grid-cols-4 gap-1" aria-label="Langkah">
                   {STEPS.map((s, i) => (
                     <li key={s}><button onClick={() => setStep((i + 1) as 1 | 2 | 3 | 4)} aria-current={step === i + 1 ? 'step' : undefined}
-                      className={`flex w-full items-center gap-1.5 border-2 px-2 py-2 text-left font-mono text-[10px] font-bold uppercase tracking-wider ${step === i + 1 ? 'border-primary bg-primary text-primary-foreground shadow-hard' : step > i + 1 ? 'border-border text-foreground' : 'border-border text-muted-foreground hover:border-foreground'}`}><span className="font-display text-base leading-none">{String(i + 1).padStart(2, '0')}</span><span className="truncate">{s}</span></button></li>
+                      className={`flex h-full w-full flex-col items-start gap-1 border-2 px-2 py-2 text-left font-mono text-[10px] sm:flex-row sm:items-center sm:gap-1.5 font-bold uppercase tracking-wider ${step === i + 1 ? 'border-primary bg-primary text-primary-foreground shadow-hard' : step > i + 1 ? 'border-border text-foreground' : 'border-border text-muted-foreground hover:border-foreground'}`}><span className="font-display text-base leading-none">{String(i + 1).padStart(2, '0')}</span><span className="leading-tight sm:truncate">{s}</span></button></li>
                   ))}
                 </ol>
                 <div className="panel p-4">
@@ -182,7 +182,7 @@ export default function CustomizerPage() {
                   {step === 2 && <StepPrint techniques={opt.data.techniques} sizes={opt.data.printSizes} category={product.kategori} onArea={onArea} />}
                   {step === 3 && <StepFabric fabrics={opt.data.fabrics} category={product.kategori} />}
                   {step === 4 && <StepSizes minimal={minimalFor(product, opt.data.settings)} category={product.kategori} />}
-                  <div className="mt-6 flex justify-between">
+                  <div className="mt-6 flex justify-between gap-3">
                     <button className="btn btn-outline" disabled={step === 1} onClick={() => setStep((step - 1) as 1 | 2 | 3)}>Sebelumnya</button>
                     <button className="btn btn-primary" disabled={step === 4} onClick={() => setStep((step + 1) as 2 | 3 | 4)}>Lanjut</button>
                   </div>
@@ -194,6 +194,19 @@ export default function CustomizerPage() {
           )}
         </AsyncState>
       </div>
+      {/* HP/tablet: estimasi & tombol pesan selalu terlihat, tidak perlu menggulir kembali ke atas */}
+      {product && opt.data && derived && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-foreground bg-background/95 px-4 py-3 backdrop-blur lg:hidden" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+          {msg && !msg.ok && <p role="alert" className="mx-auto mb-2 max-w-7xl text-xs text-destructive">{msg.text}</p>}
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="label-tech">Estimasi · {derived.estimate.quantity} pcs</p>
+              <p className="truncate text-lg font-bold leading-tight">{derived.estimate.vendorPabrik ? 'Nego' : formatRupiah(derived.estimate.estimatedTotal)}</p>
+            </div>
+            <button className="btn btn-primary shrink-0" onClick={orderNow}><ShoppingBag className="h-4 w-4" /> Pesan</button>
+          </div>
+        </div>
+      )}
     </section>
   )
 }

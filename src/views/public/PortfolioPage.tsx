@@ -12,7 +12,7 @@ export default function PortfolioPage() {
       <PageHeader judul="Portofolio" deskripsi="Contoh hasil produksi FAKELAB. Gambar masih berupa ilustrasi sementara sampai foto produksi diunggah." />
       <section className="mx-auto max-w-7xl px-5 py-10">
         <AsyncState loading={loading} error={error} onRetry={reload} empty={!data?.length} emptyText="Portofolio belum tersedia.">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{data?.map((i) => <PortfolioCard key={i.id} item={i} />)}</div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-8 lg:grid-cols-3 lg:gap-4">{data?.map((i) => <PortfolioCard key={i.id} item={i} />)}</div>
         </AsyncState>
       </section>
     </>

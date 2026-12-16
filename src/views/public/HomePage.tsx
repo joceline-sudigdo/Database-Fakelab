@@ -138,7 +138,7 @@ export default function HomePage() {
       <section className={`${wrap} pb-6`}>
         <Head judul={<>Look<span className="accent-word">book</span></>} href="/portofolio" />
         <AsyncState loading={port.loading} error={port.error} onRetry={port.reload} empty={!port.data?.length}>
-          <div className="grid gap-x-3 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">{port.data?.slice(0, 3).map((i) => <PortfolioCard key={i.id} item={i} />)}</div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-8 lg:grid-cols-4">{port.data?.slice(0, 4).map((i) => <PortfolioCard key={i.id} item={i} />)}</div>
         </AsyncState>
       </section>
       <ContactSection />
