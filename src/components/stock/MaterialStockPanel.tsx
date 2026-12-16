@@ -9,6 +9,9 @@ import { stockApi, type Material } from '@/services/stock.api'
 import { useAuthStore } from '@/stores/authStore'
 import { formatRupiah, formatTanggalJam } from '@/utils/format'
 import { inputCls } from '@/utils/labels'
+import MaterialManager from './MaterialManager'
+import RecipeEditor from './RecipeEditor'
+import { MaterialPicker } from './MaterialPicker'
 
 const GROUPS: [string, string][] = [['', 'Semua kelompok'], ['bahan_dasar', 'Bahan dasar (kaos polos dll.)'], ['tinta', 'Tinta'],
   ['film', 'Film'], ['kemasan', 'Kemasan'], ['aksesori', 'Aksesori']]
@@ -21,7 +24,7 @@ const MOVE_LABEL: Record<string, string> = { reservasi: 'Reservasi', lepas_reser
   pembelian: 'Pembelian', penyesuaian: 'Penyesuaian' }
 const num = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 3 })
 
-type Tab = 'stok' | 'mutasi' | 'kekurangan'
+type Tab = 'stok' | 'mutasi' | 'kekurangan' | 'bahan' | 'resep'
 
 /** Stok per bahan (mode API): bahan dasar per produk × kain × warna × ukuran, tinta, kemasan. */
 export default function MaterialStockPanel() {
@@ -73,7 +76,7 @@ export default function MaterialStockPanel() {
       {node}
 
       <div className="flex flex-wrap gap-2 border-b-2 border-border" role="tablist">
-        {([['stok', 'Daftar stok'], ['mutasi', 'Riwayat mutasi'], ['kekurangan', `Kekurangan untuk pesanan${short.data?.length ? ` (${short.data.length})` : ''}`]] as [Tab, string][]).map(([k, l]) => (
+        {([['stok', 'Daftar stok'], ['mutasi', 'Riwayat mutasi'], ['kekurangan', `Kekurangan untuk pesanan${short.data?.length ? ` (${short.data.length})` : ''}`], ['bahan', 'Kelola bahan'], ['resep', 'Resep (BOM)']] as [Tab, string][]).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
             className={`-mb-0.5 border-b-4 px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-widest ${tab === k ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{l}</button>
         ))}
@@ -140,6 +143,9 @@ export default function MaterialStockPanel() {
         </AsyncState>
       )}
 
+      {tab === 'bahan' && <MaterialManager onChanged={reload} />}
+      {tab === 'resep' && <RecipeEditor materials={all.data ?? []} />}
+
       {tab === 'kekurangan' && (
         <AsyncState loading={short.loading} error={short.error} onRetry={short.reload} empty={!short.data?.length} emptyText="Stok cukup untuk semua pesanan yang belum diproses.">
           <div className="panel overflow-x-auto"><table className="w-full min-w-[34rem] text-left text-sm">
@@ -151,24 +157,6 @@ export default function MaterialStockPanel() {
                 <td className="whitespace-nowrap p-3 text-right font-mono font-bold text-destructive">{num(s.kurang)} {s.satuan}</td></tr>))}</tbody></table></div>
         </AsyncState>
       )}
-    </div>
-  )
-}
-
-/** Pilih bahan dengan kotak cari (ada ±1.000 bahan, terlalu banyak untuk satu dropdown). */
-function MaterialPicker({ materials, value, onChange }: { materials: Material[]; value: number | ''; onChange: (id: number | '') => void }) {
-  const [q, setQ] = useState('')
-  const hits = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-    return materials.filter((m) => m.kelompok !== 'paket' && words.every((w) => `${m.kode} ${m.nama}`.toLowerCase().includes(w))).slice(0, 50)
-  }, [materials, q])
-  return (
-    <div className="space-y-1">
-      <input className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ketik: kaos putih 24s M" />
-      <select className={inputCls} value={value} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : '')}>
-        <option value="">— pilih bahan ({hits.length}{hits.length === 50 ? '+' : ''}) —</option>
-        {hits.map((m) => <option key={m.id} value={m.id}>{m.nama} · {num(m.onHand)} {m.satuan}</option>)}
-      </select>
     </div>
   )
 }

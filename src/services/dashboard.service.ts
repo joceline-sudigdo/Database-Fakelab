@@ -2,15 +2,17 @@ import { ApiError, mockRequest } from './api'
 import { db } from '@/mock/db'
 import { jktDate } from '@/utils/format'
 import { sweepExpired } from './orderCore'
+import { USE_API } from './http'
+import { financeApi } from './finance.api'
 import type { Expense, Order, ProductCategory } from '@/types'
 
 const inRange = (iso: string, from?: string, to?: string) => { const d = jktDate(iso); return (!from || d >= from) && (!to || d <= to) }
 const paid = (from?: string, to?: string) => db.orders.get().filter((o) => o.diverifikasiPada && o.status !== 'dibatalkan' && inRange(o.diverifikasiPada, from, to))
 const count = (l: Order[], ...s: Order['status'][]) => l.filter((o) => s.includes(o.status)).length
 
-export interface Tx { id: string; tanggal: string; jenis: 'pemasukan' | 'pengeluaran'; deskripsi: string; jumlah: number; refund?: boolean }
+export interface Tx { id: string; tanggal: string; jenis: 'pemasukan' | 'pengeluaran'; deskripsi: string; jumlah: number; refund?: boolean; terkunci?: boolean }
 
-export const dashboardService = {
+const mockDashboardService = {
   customer: (userId: string) => mockRequest(() => {
     sweepExpired()
     const l = db.orders.get().filter((o) => o.userId === userId)
@@ -70,3 +72,6 @@ export const dashboardService = {
     return { totalOrders: orders.length, byProduct: arr(byProduct), byCategory: arr(byCat), byMonth: [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => ({ key: k, ...v })) }
   }),
 }
+
+/** Mode API: keuangan owner dari database (v_cash_daily); fitur dashboard lain masih memakai mock. */
+export const dashboardService = USE_API ? { ...mockDashboardService, ...financeApi } : mockDashboardService

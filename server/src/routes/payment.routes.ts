@@ -450,5 +450,23 @@ ownerPaymentRouter.get('/reports/cash', h(async (req, res) => {
     SELECT kode, status::text AS status, total, total_diterima, sisa, invoice_no, jatuh_tempo, terlambat
       FROM v_receivables ORDER BY jatuh_tempo NULLS LAST`)
   const total = { kasMasuk: sum('kasMasuk'), refund: sum('refund'), pengeluaran: sum('pengeluaran') }
-  res.json({ data: { harian, total: { ...total, labaKotor: total.kasMasuk - total.refund - total.pengeluaran }, piutang } })
+  // Rincian transaksi pada rentang yang sama dengan v_cash_daily (pembayaran diterima, refund, pengeluaran).
+  const tx = dateRange(Prisma.sql`x.tanggal`, req.query.from, req.query.to)
+  const transaksi = await read(Prisma.sql`
+    SELECT * FROM (
+      SELECT 'pay-' || p.id AS id, p.id AS ref_id, p.diproses_pada::date AS tanggal, p.diproses_pada AS waktu, 'pemasukan' AS jenis,
+             (CASE i.tahap WHEN 'dp' THEN 'DP ' WHEN 'pelunasan' THEN 'Pelunasan ' ELSE 'Pembayaran ' END)
+               || o.kode || ' (' || i.no || ')' AS deskripsi,
+             p.nominal_diterima AS jumlah, 'pembayaran' AS sumber
+        FROM payments p JOIN invoices i ON i.id = p.invoice_id JOIN orders o ON o.id = i.order_id
+       WHERE p.status = 'diterima'
+      UNION ALL
+      SELECT 'ref-' || r.id, r.id, r.waktu::date, r.waktu, 'pengeluaran', 'Refund ' || o.kode, r.jumlah, 'refund'
+        FROM refunds r JOIN orders o ON o.id = r.order_id
+      UNION ALL
+      SELECT 'exp-' || e.id, e.id, e.tanggal, e.created_at, 'pengeluaran', e.deskripsi, e.jumlah,
+             CASE WHEN e.purchase_id IS NULL THEN 'pengeluaran' ELSE 'pembelian_bahan' END
+        FROM expenses e
+    ) x ${where(tx)} ORDER BY x.tanggal DESC, x.waktu DESC`)
+  res.json({ data: { harian, total: { ...total, labaKotor: total.kasMasuk - total.refund - total.pengeluaran }, piutang, transaksi } })
 }))

@@ -137,6 +137,18 @@ adminStockRouter.put('/materials/:id/components', h(async (req, res) => {
 }))
 
 // ---- Resep produk dan teknik ----
+// Pilihan untuk layar resep: produk, teknik, ukuran cetak beserta jumlah baris resep masing-masing.
+adminStockRouter.get('/bom/options', h(async (_req, res) => {
+  const [products, techniques, printSizes] = await Promise.all([
+    read(Prisma.sql`SELECT p.id, p.nama, p.aktif, (SELECT count(*)::int FROM product_bom b WHERE b.product_id = p.id) AS jumlah_resep
+                      FROM products p ORDER BY p.nama`),
+    read(Prisma.sql`SELECT t.id, t.nama, t.aktif, (SELECT count(*)::int FROM technique_bom b WHERE b.technique_id = t.id) AS jumlah_resep
+                      FROM print_techniques t ORDER BY t.nama`),
+    read(Prisma.sql`SELECT kode, label, dimensi FROM print_sizes ORDER BY tambahan, kode`),
+  ])
+  res.json({ data: { products, techniques, printSizes } })
+}))
+
 adminStockRouter.get('/bom/products/:id', h(async (req, res) => {
   const id = intParam(req.params.id)
   res.json({ data: await read(Prisma.sql`

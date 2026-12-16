@@ -57,7 +57,7 @@ export default function OwnerFinance() {
                 <tr key={t.jenis + t.id} className="border-b border-border"><td className="p-3">{formatTanggal(t.tanggal)}</td>
                   <td className={`p-3 ${t.jenis === 'pemasukan' ? 'text-success' : 'text-muted-foreground'}`}>{t.jenis}</td><td className="p-3">{t.deskripsi}</td>
                   <td className="p-3 text-right font-mono">{formatRupiah(t.jumlah)}</td>
-                  <td className="p-3 text-right">{t.jenis === 'pengeluaran' && !t.refund && <button aria-label="Hapus pengeluaran" className="rounded p-1.5 hover:text-destructive" onClick={async () => { await dashboardService.removeExpense(t.id); reload() }}><Trash2 className="h-4 w-4" /></button>}</td></tr>))}</tbody></table></div>
+                  <td className="p-3 text-right">{t.jenis === 'pengeluaran' && !t.refund && !t.terkunci && <button aria-label="Hapus pengeluaran" className="rounded p-1.5 hover:text-destructive" onClick={async () => { await dashboardService.removeExpense(t.id); reload() }}><Trash2 className="h-4 w-4" /></button>}</td></tr>))}</tbody></table></div>
           )}
         </>)}
       </AsyncState>
