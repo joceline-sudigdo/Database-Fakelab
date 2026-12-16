@@ -19,7 +19,19 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-  const res = await fetch(url, { ...init, headers, credentials: 'include' })
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 20000)
+  let res: Response
+  try {
+    res = await fetch(url, { ...init, headers, credentials: 'include', signal: init.signal ?? ctrl.signal })
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new ApiError('Permintaan terlalu lama (timeout). Klik Coba lagi.', 408)
+    }
+    throw new ApiError('Tidak dapat terhubung ke server.', 0)
+  } finally {
+    clearTimeout(timer)
+  }
   const json = await res.json().catch(() => null)
   if (!res.ok) {
     const msg = json?.error?.message || json?.message || `Permintaan gagal (${res.status}).`

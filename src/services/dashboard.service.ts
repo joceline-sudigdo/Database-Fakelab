@@ -48,14 +48,13 @@ export const dashboardService = {
   },
 
   admin: async () => {
-    const [l, payments, materials] = await Promise.all([
+    const [l, payments, menipis, habis] = await Promise.all([
       orderService.list(),
       paymentService.list().catch(() => []),
-      stockApi.materials().catch(() => []),
+      stockApi.materials({ status: 'menipis' }).catch(() => []),
+      stockApi.materials({ status: 'habis' }).catch(() => []),
     ])
-    const stokRendah: Product[] = materials
-      .filter((m) => m.status === 'menipis' || m.status === 'habis')
-      .map((m) => ({
+    const stokRendah: Product[] = [...habis, ...menipis].map((m) => ({
         id: String(m.id),
         nama: m.nama,
         kategori: 'tshirt',
