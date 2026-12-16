@@ -1,6 +1,7 @@
 // Supabase Storage untuk bukti bayar (bucket privat payment-proofs) dan gambar QR statis (bucket publik payment-qris).
 // Upload dilakukan browser langsung ke Storage memakai signed upload URL (batas body Vercel 4,5 MB). docs/prd-backend.md §10.
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+// Memakai @supabase/storage-js saja (bukan supabase-js penuh): tanpa Realtime/WebSocket, jalan di Node 20.
+import { StorageClient } from '@supabase/storage-js'
 import { AppError } from './errors'
 
 export const PROOF_BUCKET = 'payment-proofs'
@@ -8,7 +9,7 @@ export const QRIS_BUCKET = 'payment-qris'
 export const PROOF_MIMES = ['image/jpeg', 'image/png', 'application/pdf'] as const
 export const PROOF_MAX_BYTES = 5 * 1024 * 1024
 
-let client: SupabaseClient | null = null
+let client: StorageClient | null = null
 
 export function storageConfigured() {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY)
@@ -18,10 +19,12 @@ function storage() {
   if (!storageConfigured()) {
     throw new AppError(503, 'STORAGE_BELUM_DIATUR', 'Penyimpanan file belum dikonfigurasi (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY).')
   }
-  client ??= createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  client ??= new StorageClient(`${process.env.SUPABASE_URL!.replace(/\/$/, '')}/storage/v1`, {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
   })
-  return client.storage
+  return client
 }
 
 export async function createUploadUrl(bucket: string, path: string) {
