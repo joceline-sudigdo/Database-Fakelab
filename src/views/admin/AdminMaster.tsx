@@ -8,6 +8,7 @@ import { useFlash } from '@/hooks/useFlash'
 import { customizerService } from '@/services/customizer.service'
 import { inputCls } from '@/utils/labels'
 import type { DiscountTier, Fabric, PrintSizeOption, PrintTechnique, StoreSettings } from '@/types'
+import PageTitle from '@/components/dashboard/PageTitle'
 
 function Section({ title, children, onSave, hint }: { title: string; children: ReactNode; onSave: () => Promise<unknown>; hint?: string }) {
   const { flash, node } = useFlash()
@@ -35,7 +36,7 @@ export default function AdminMaster() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold">Master Opsi</h1>
+      <PageTitle eyebrow="Manajemen toko" title="Master Opsi" sub="Kelola pilihan bahan, tambahan harga, dan deskripsi." />
       <AsyncState loading={loading} error={error} onRetry={reload} empty={!data || !st}>
         {st && (<div className="space-y-6">
           <Section title="Bahan" onSave={() => customizerService.saveFabrics(named(fabrics))}>

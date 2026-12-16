@@ -11,6 +11,7 @@ import { useFlash } from '@/hooks/useFlash'
 import { dashboardService } from '@/services/dashboard.service'
 import { formatBulan, formatRupiah, formatTanggal, todayJkt } from '@/utils/format'
 import { inputCls } from '@/utils/labels'
+import PageTitle from '@/components/dashboard/PageTitle'
 
 export default function OwnerFinance() {
   const [r, setR] = useState<Range>(allTime)
@@ -30,7 +31,7 @@ export default function OwnerFinance() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold">Keuangan</h1>
+      <PageTitle eyebrow="Khusus owner" title="Keuangan" sub="Kas masuk terverifikasi, pengeluaran, dan laba toko." />
       <div className="flex flex-wrap items-end gap-4">
         <DateRange value={r} onChange={setR} />
         <label className="text-sm"><span className="label-tech block">Grafik per</span>
@@ -39,7 +40,7 @@ export default function OwnerFinance() {
       <AsyncState loading={loading} error={error} onRetry={reload} empty={!data}>
         {data && (<>
           <div className="grid gap-3 sm:grid-cols-3">
-            <StatCard label="Kas masuk terverifikasi" value={formatRupiah(data.income)} /><StatCard label="Pengeluaran" value={formatRupiah(data.expense)} />
+            <StatCard highlight label="Kas masuk terverifikasi" value={formatRupiah(data.income)} /><StatCard label="Pengeluaran" value={formatRupiah(data.expense)} />
             <StatCard label="Laba" value={formatRupiah(data.profit)} tone={data.profit < 0 ? 'text-destructive' : 'text-success'} />
           </div>
           {data.series.length > 0 && <div className="panel p-5"><BarChart aLabel="Pemasukan" bLabel="Pengeluaran" rows={data.series.map((s) => ({ label: by === 'bulan' ? formatBulan(s.key) : s.key.slice(5), a: s.in, b: s.out }))} /></div>}

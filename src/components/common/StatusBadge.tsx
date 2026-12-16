@@ -8,5 +8,5 @@ const variant: Record<OrderStatus, 'default' | 'secondary' | 'destructive' | 'ou
 }
 
 export default function StatusBadge({ s }: { s: OrderStatus }) {
-  return <Badge variant={variant[s]}>{statusLabel[s]}</Badge>
+  return <Badge variant={variant[s]} data-status={s}>{statusLabel[s]}</Badge>
 }

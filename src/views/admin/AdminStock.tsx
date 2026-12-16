@@ -9,6 +9,7 @@ import { formatTanggalJam } from '@/utils/format'
 import { inputCls } from '@/utils/labels'
 import MaterialStockPanel from '@/components/stock/MaterialStockPanel'
 import { USE_API } from '@/services/http'
+import PageTitle from '@/components/dashboard/PageTitle'
 
 /** Mode API: stok per bahan dari database. Mode mock: stok per produk (prototipe lama). */
 export default function AdminStock() {
@@ -36,7 +37,7 @@ function ProductStockMock() {
   }
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold">Kelola Stok</h1>
+      <PageTitle eyebrow="Manajemen toko" title="Kelola Stok" sub="Sesuaikan jumlah stok dan pantau batas minimum setiap produk." />
       <AsyncState loading={prods.loading} error={prods.error} onRetry={prods.reload} empty={!prods.data?.length}>
         <form onSubmit={submit} className="panel grid gap-4 p-5 sm:grid-cols-4">
           <Field label="Produk"><select className={inputCls} value={id} onChange={(e) => setPid(e.target.value)}>{prods.data?.map((p) => <option key={p.id} value={p.id}>{p.nama}</option>)}</select></Field>

@@ -17,6 +17,7 @@ import { formatRupiah, formatTanggalJam } from '@/utils/format'
 import { inputCls } from '@/utils/labels'
 import { methodLabel, paymentStatusLabel, stageLabel } from '@/utils/payment'
 import type { PaymentAccount, PaymentMethod, PaymentSettings, PaymentStatus } from '@/types'
+import PageTitle, { CardTitle } from '@/components/dashboard/PageTitle'
 
 type Tab = 'antrean' | 'transaksi' | 'refund' | 'pengaturan'
 
@@ -31,11 +32,11 @@ export default function AdminPayments() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold">Pembayaran</h1>
+      <PageTitle eyebrow="Operasional toko" title="Pembayaran" sub="Verifikasi bukti transfer, pantau piutang DP, dan atur rekening toko." />
       <AsyncState loading={sum.loading && !sum.data} error={sum.error} onRetry={sum.reload} empty={!sum.data}>
         {sum.data && (<>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Bukti menunggu" value={sum.data.menunggu} tone={sum.data.menunggu ? 'text-warning' : ''} />
+            <StatCard highlight label="Bukti menunggu" value={sum.data.menunggu} />
             <StatCard label="Diterima bulan ini" value={formatRupiah(sum.data.diterimaBulanIni)} tone="text-success" />
             <StatCard label="Piutang pelunasan (DP)" value={formatRupiah(sum.data.piutang)} />
             <StatCard label="Jatuh tempo < 6 jam" value={sum.data.segeraJatuhTempo.length} tone={sum.data.segeraJatuhTempo.length ? 'text-destructive' : ''} />
@@ -91,16 +92,16 @@ function Transactions({ rows }: { rows: Awaited<ReturnType<typeof paymentService
     const a = document.createElement('a'); a.href = url; a.download = 'transaksi-pembayaran.csv'; a.click(); URL.revokeObjectURL(url)
   }
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-3">
-        <input className={inputCls + ' max-w-xs'} placeholder="Cari invoice, pesanan, pelanggan…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari transaksi" />
-        <select className={inputCls + ' max-w-xs'} value={st} onChange={(e) => setSt(e.target.value as PaymentStatus | '')} aria-label="Filter status pembayaran">
+    <section className="panel">
+      <CardTitle count={view.length} right={<>
+        <input className={inputCls + ' w-full sm:w-64'} placeholder="Cari invoice, pesanan, pelanggan…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari transaksi" />
+        <select className={inputCls + ' w-full sm:w-44'} value={st} onChange={(e) => setSt(e.target.value as PaymentStatus | '')} aria-label="Filter status pembayaran">
           <option value="">Semua status</option>{(Object.keys(paymentStatusLabel) as PaymentStatus[]).map((s) => <option key={s} value={s}>{paymentStatusLabel[s]}</option>)}
         </select>
         <button className="btn btn-outline" onClick={csv} disabled={!view.length}><Download className="h-4 w-4" /> Ekspor CSV</button>
-      </div>
-      {!view.length ? <p className="text-muted-foreground">Tidak ada transaksi yang cocok.</p> : (
-        <div className="panel overflow-x-auto"><table className="w-full min-w-[48rem] text-left text-sm">
+      </>}>Semua transaksi</CardTitle>
+      {!view.length ? <p className="px-5 pb-5 text-muted-foreground">Tidak ada transaksi yang cocok.</p> : (
+        <div className="overflow-x-auto"><table className="w-full min-w-[48rem] text-left text-sm">
           <thead className="label-tech border-b border-border"><tr><th className="p-3">Waktu</th><th className="p-3">Invoice</th><th className="p-3">Pesanan</th><th className="p-3">Tahap</th><th className="p-3">Kanal</th><th className="p-3 text-right">Nominal</th><th className="p-3">Status</th></tr></thead>
           <tbody>{view.map((p) => (
             <tr key={p.id} className="border-b border-border">
@@ -110,7 +111,7 @@ function Transactions({ rows }: { rows: Awaited<ReturnType<typeof paymentService
               <td className="p-3 text-right font-mono">{formatRupiah(p.nominalDiterima ?? p.nominal)}</td><td className="p-3"><PaymentBadge s={p.status} /></td>
             </tr>))}</tbody></table></div>
       )}
-    </div>
+    </section>
   )
 }
 

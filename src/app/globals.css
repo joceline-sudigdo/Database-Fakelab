@@ -65,6 +65,77 @@
   .link-underline { @apply underline decoration-1 underline-offset-4 hover:text-primary; }
 }
 
+/*
+ * Panel admin & owner (referensi desain "FAKELAB Website"): sidebar hitam, latar krem, kartu putih membulat,
+ * judul poster (Anton), label/menu monospace, badge pill. Semua di-scope ke .admin-ui agar halaman publik
+ * dan dashboard customer tidak berubah.
+ */
+@layer components {
+  .admin-ui {
+    --background: 38 28% 92%;
+    --card: 0 0% 100%;
+    --muted: 40 30% 96%;
+    --muted-foreground: 30 6% 40%;
+    --accent: 40 30% 96%;
+    --border: 36 18% 87%;
+    --input: 36 16% 84%;
+    --primary: 0 76% 50%;
+    --brand: 0 62% 23%;               /* merah marun: menu aktif, kartu sorot, tombol gelap */
+    --info: 217 70% 46%;
+    --success: 142 62% 30%;
+    --warning: 32 90% 40%;
+    @apply bg-background;
+  }
+  .admin-ui h1 {
+    @apply font-poster text-5xl font-normal uppercase leading-[0.95] tracking-normal sm:text-6xl lg:text-7xl;
+    font-variation-settings: normal; font-stretch: normal;
+  }
+  /* Judul kartu ("Daftar stok") memakai sans tebal; judul seksi besar ("Operasional") memakai .section-title. */
+  .admin-ui h2 { @apply font-sans text-lg font-bold normal-case leading-tight tracking-normal; font-variation-settings: normal; font-stretch: normal; }
+  .admin-ui h3 { @apply font-sans text-base font-bold normal-case tracking-normal; font-variation-settings: normal; font-stretch: normal; }
+  .admin-ui .section-title { @apply font-poster text-3xl font-normal uppercase leading-none tracking-normal; }
+  .admin-ui .eyebrow { @apply inline-flex items-center gap-2 font-code text-[11px] font-bold uppercase tracking-[0.18em] text-primary; }
+  .admin-ui .eyebrow::before { content: ''; @apply inline-block h-2.5 w-2.5 bg-primary; }
+
+  .admin-ui .panel { @apply overflow-hidden rounded-card border border-border/70 bg-card; }
+  .admin-ui .panel-red { @apply rounded-card; }
+  .admin-ui .label-tech { @apply font-code text-[11px] font-semibold tracking-[0.14em]; }
+
+  /* Tabel: header krem monospace, baris bergaris tipis. */
+  .admin-ui table thead { @apply bg-muted; }
+  .admin-ui table thead th { @apply font-code text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground; }
+  .admin-ui table tbody tr { @apply border-border/70 transition-colors hover:bg-muted/60; }
+  .admin-ui table tbody td { @apply align-middle; }
+
+  /* Form: kotak lembut membulat. */
+  .admin-ui input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]),
+  .admin-ui select, .admin-ui textarea { @apply rounded-field border-border bg-muted/70 focus-visible:bg-card; }
+
+  .admin-ui .btn { @apply h-10 rounded-field font-code tracking-[0.12em]; }
+  .admin-ui .btn-primary { @apply hover:border-brand hover:bg-brand; }
+  .admin-ui .btn-outline { @apply border-foreground/80 bg-card hover:border-foreground; }
+  .admin-ui .btn-dark { @apply border-brand bg-brand text-white hover:border-foreground hover:bg-foreground; }
+
+  /* Badge status: pill dengan titik. */
+  .admin-ui .badge { @apply gap-1.5 rounded-full border-transparent px-2.5 py-1 font-sans text-xs font-medium normal-case tracking-normal; }
+  .admin-ui .badge::before { content: ''; @apply h-1.5 w-1.5 shrink-0 rounded-full bg-current; }
+
+  /* Tab bergaris bawah merah (role=tablist dipakai di halaman Pembayaran & Stok). */
+  .admin-ui [role=tablist] { @apply border-b border-border; }
+  .admin-ui [role=tab] { @apply font-code tracking-[0.16em]; }
+  .admin-ui [role=tab][aria-selected=true] { @apply border-primary; }
+
+  /* Warna lembut per status pesanan/pembayaran (sesuai referensi). */
+  .admin-ui .badge[data-status=pending], .admin-ui .badge[data-status=menunggu_pembayaran] { @apply bg-warning/10 text-warning; }
+  .admin-ui .badge[data-status=perlu_klarifikasi], .admin-ui .badge[data-status=ditolak] { @apply bg-primary/10 text-primary; }
+  .admin-ui .badge[data-status=menunggu_verifikasi], .admin-ui .badge[data-status=menunggu] { @apply bg-[hsl(245_60%_55%/0.1)] text-[hsl(245_55%_45%)]; }
+  .admin-ui .badge[data-status=diproses] { @apply bg-info/10 text-info; }
+  .admin-ui .badge[data-status=dikirim], .admin-ui .badge[data-status=selesai], .admin-ui .badge[data-status=diterima] { @apply bg-success/10 text-success; }
+  .admin-ui .badge[data-status=dibatalkan] { @apply bg-muted text-muted-foreground; }
+
+  .admin-ui .count-badge { @apply inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-muted px-2 font-code text-[11px] font-bold text-muted-foreground; }
+}
+
 @layer utilities {
   .marquee { animation: marquee 40s linear infinite; }
   @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }

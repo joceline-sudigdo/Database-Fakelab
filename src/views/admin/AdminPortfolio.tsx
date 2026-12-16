@@ -10,6 +10,7 @@ import { portfolioService } from '@/services/catalog.service'
 import { readSmallImage } from '@/utils/files'
 import { categories, categoryLabel, inputCls } from '@/utils/labels'
 import type { PortfolioItem, ProductCategory } from '@/types'
+import PageTitle from '@/components/dashboard/PageTitle'
 
 const empty: PortfolioItem = { id: '', judul: '', teknik: '', bahan: '', jumlah: 12, kategori: 'tshirt', warna: '#2b2f36' }
 
@@ -28,7 +29,7 @@ export default function AdminPortfolio() {
   }
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold">Kelola Portofolio</h1>
+      <PageTitle eyebrow="Manajemen toko" title="Kelola Portofolio" sub="Tambahkan dan kelola hasil produksi yang ditampilkan di portofolio." />
       <form onSubmit={submit} className="panel grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Judul"><input className={inputCls} value={f.judul} onChange={(e) => setF({ ...f, judul: e.target.value })} /></Field>
         <Field label="Teknik"><input className={inputCls} value={f.teknik} onChange={(e) => setF({ ...f, teknik: e.target.value })} /></Field>

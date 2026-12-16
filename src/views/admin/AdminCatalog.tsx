@@ -9,6 +9,7 @@ import { catalogService } from '@/services/catalog.service'
 import { readSmallImage } from '@/utils/files'
 import { categories, categoryLabel, inputCls } from '@/utils/labels'
 import type { Product, ProductCategory } from '@/types'
+import PageTitle from '@/components/dashboard/PageTitle'
 
 // Catatan: kategori mengikuti tipe sistem (9 jenis). Admin dapat memindahkan produk antar kategori, mengubah deskripsi dan gambar.
 function Row({ p, onSaved }: { p: Product; onSaved: () => void }) {
@@ -39,7 +40,7 @@ export default function AdminCatalog() {
   const { data, loading, error, reload } = useAsync(() => catalogService.list(), [])
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold">Kelola Katalog</h1>
+      <PageTitle eyebrow="Manajemen toko" title="Kelola Katalog" sub="Kelola kategori, deskripsi, dan gambar produk katalog." />
       <AsyncState loading={loading} error={error} onRetry={reload} empty={!data?.length} emptyText="Belum ada produk. Tambahkan di menu Barang.">
         <div className="space-y-4">{data?.map((p) => <Row key={p.id} p={p} onSaved={() => undefined} />)}</div>
       </AsyncState>

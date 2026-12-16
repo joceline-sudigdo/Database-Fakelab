@@ -12,6 +12,8 @@ import { inputCls } from '@/utils/labels'
 import MaterialManager from './MaterialManager'
 import RecipeEditor from './RecipeEditor'
 import { MaterialPicker } from './MaterialPicker'
+import PageTitle from '@/components/dashboard/PageTitle'
+import { Boxes, Lock, PackageX, TriangleAlert } from 'lucide-react'
 
 const GROUPS: [string, string][] = [['', 'Semua kelompok'], ['bahan_dasar', 'Bahan dasar (kaos polos dll.)'], ['tinta', 'Tinta'],
   ['film', 'Film'], ['kemasan', 'Kemasan'], ['aksesori', 'Aksesori']]
@@ -57,12 +59,12 @@ export default function MaterialStockPanel() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold">Stok Bahan</h1>
+      <PageTitle eyebrow="Manajemen toko" title="Kelola Stok" sub="Stok bahan baku: reservasi pesanan, pembelian, penyesuaian, dan resep." />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Jenis bahan" value={ringkas.total} />
-        <StatCard label="Menipis" value={ringkas.menipis} tone={ringkas.menipis ? 'text-warning' : ''} />
-        <StatCard label="Habis" value={ringkas.habis} tone={ringkas.habis ? 'text-destructive' : ''} />
-        <StatCard label="Sedang dipesan (reservasi)" value={ringkas.reserved} />
+        <StatCard highlight label="Jenis bahan" value={ringkas.total} icon={Boxes} />
+        <StatCard label="Menipis" value={ringkas.menipis} tone={ringkas.menipis ? 'text-warning' : ''} icon={TriangleAlert} iconTone="amber" />
+        <StatCard label="Habis" value={ringkas.habis} tone={ringkas.habis ? 'text-destructive' : ''} icon={PackageX} iconTone="red" />
+        <StatCard label="Sedang dipesan (reservasi)" value={ringkas.reserved} icon={Lock} iconTone="blue" />
       </div>
       <p className="text-sm text-muted-foreground">
         Stok berkurang otomatis: saat pembayaran diverifikasi bahan <b>direservasi</b>, saat dikirim <b>dipakai</b>, saat batal <b>dilepas</b>.

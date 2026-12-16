@@ -9,6 +9,7 @@ import { catalogService } from '@/services/catalog.service'
 import { formatRupiah } from '@/utils/format'
 import { categories, categoryLabel, inputCls, modelFor } from '@/utils/labels'
 import type { Product, ProductCategory } from '@/types'
+import PageTitle from '@/components/dashboard/PageTitle'
 
 const empty: Product = { id: '', nama: '', kategori: 'tshirt', deskripsi: '', hargaDasar: 0, minimalOrder: 12, estimasiProduksiHari: 14, gambar: '', modelUrl: modelFor.tshirt, stok: 0, stokMinimum: 0 }
 
@@ -32,7 +33,7 @@ export default function AdminProducts() {
   }
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold">Kelola Barang</h1>
+      <PageTitle eyebrow="Manajemen toko" title="Daftar Barang" sub="Lihat harga dasar, estimasi produksi, dan tingkat stok setiap barang." />
       <form onSubmit={submit} className="panel grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
         <h2 className="text-lg font-bold sm:col-span-2 lg:col-span-3">{f.id ? 'Edit produk' : 'Tambah produk'}</h2>
         <Field label="Nama"><input className={inputCls} value={f.nama} onChange={(e) => setF({ ...f, nama: e.target.value })} required /></Field>

@@ -1,7 +1,7 @@
 'use client'
 import { useAuthStore } from '@/stores/authStore'
 import AsyncState from '@/components/common/AsyncState'
-import StatCard from '@/components/dashboard/StatCard'
+import { PlainStatCard as StatCard } from '@/components/dashboard/StatCard'
 import OrderTable from '@/components/dashboard/OrderTable'
 import { useAsync } from '@/hooks/useAsync'
 import { dashboardService } from '@/services/dashboard.service'

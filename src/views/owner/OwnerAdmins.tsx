@@ -9,6 +9,7 @@ import { useAsync } from '@/hooks/useAsync'
 import { useFlash } from '@/hooks/useFlash'
 import { authService } from '@/services/auth.service'
 import { inputCls } from '@/utils/labels'
+import PageTitle from '@/components/dashboard/PageTitle'
 
 const schema = z.object({ nama: z.string().min(2, 'Nama minimal 2 karakter'), email: z.string().email('Email tidak valid'), password: z.string().min(8, 'Minimal 8 karakter') })
 type F = z.infer<typeof schema>
@@ -29,7 +30,7 @@ export default function OwnerAdmins() {
   }
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold">Akun Admin</h1>
+      <PageTitle eyebrow="Khusus owner" title="Akun Admin" sub="Tambah admin baru dan atur siapa yang bisa masuk ke panel toko." />
       <form onSubmit={handleSubmit(onSubmit)} className="panel grid gap-4 p-5 sm:grid-cols-4" noValidate>
         <Field label="Nama" error={errors.nama?.message}><input className={inputCls} {...register('nama')} /></Field>
         <Field label="Email" error={errors.email?.message}><input type="email" className={inputCls} {...register('email')} /></Field>

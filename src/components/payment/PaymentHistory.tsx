@@ -7,7 +7,7 @@ import type { Payment, PaymentAccount, PaymentStatus } from '@/types'
 export const payVariant: Record<PaymentStatus, 'warning' | 'success' | 'destructive'> = { menunggu: 'warning', diterima: 'success', ditolak: 'destructive' }
 
 export function PaymentBadge({ s }: { s: PaymentStatus }) {
-  return <Badge variant={payVariant[s]}>{paymentStatusLabel[s]}</Badge>
+  return <Badge variant={payVariant[s]} data-status={s}>{paymentStatusLabel[s]}</Badge>
 }
 
 export const accountText = (a?: PaymentAccount) => (a ? `${methodLabel[a.metode]} · ${a.nama}` : 'Kanal dihapus')

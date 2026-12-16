@@ -9,6 +9,7 @@ import { dashboardService } from '@/services/dashboard.service'
 import { formatBulan, formatRupiah } from '@/utils/format'
 import { categoryLabel } from '@/utils/labels'
 import type { ProductCategory } from '@/types'
+import PageTitle from '@/components/dashboard/PageTitle'
 
 interface R { key: string; qty: number; total: number; orders?: number }
 const Table = ({ title, rows, fmt }: { title: string; rows: R[]; fmt?: (k: string) => string }) => (
@@ -29,11 +30,11 @@ export function OwnerReports() {
   const { data, loading, error, reload } = useSales(r)
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold">Laporan Penjualan</h1>
+      <PageTitle eyebrow="Khusus owner" title="Laporan Penjualan" sub="Penjualan per produk, kategori, dan bulan dari pesanan terverifikasi." />
       <DateRange value={r} onChange={setR} />
       <AsyncState loading={loading} error={error} onRetry={reload} empty={!data || data.totalOrders === 0} emptyText="Belum ada penjualan terverifikasi pada rentang ini.">
         {data && (<div className="space-y-4">
-          <StatCard label="Pesanan terverifikasi" value={data.totalOrders} />
+          <StatCard highlight label="Pesanan terverifikasi" value={data.totalOrders} />
           <Table title="Per periode" rows={data.byMonth} fmt={formatBulan} />
           <Table title="Per produk" rows={data.byProduct} />
           <Table title="Per kategori" rows={data.byCategory} fmt={(k) => categoryLabel[k as ProductCategory] ?? k} />
@@ -55,7 +56,7 @@ export function OwnerRecap() {
   const sum = (k: 'orders' | 'qty' | 'total') => (data?.byMonth ?? []).reduce((s, m) => s + m[k], 0)
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold">Rekap Penjualan</h1>
+      <PageTitle eyebrow="Khusus owner" title="Rekap Penjualan" sub="Jumlah pesanan, kuantitas, dan nilai penjualan per bulan." />
       <DateRange value={r} onChange={setR} />
       <AsyncState loading={loading} error={error} onRetry={reload} empty={!data?.byMonth.length} emptyText="Belum ada penjualan terverifikasi pada rentang ini.">
         {data && (<>
