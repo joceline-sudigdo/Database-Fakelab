@@ -2,23 +2,18 @@
 import GarmentArt from '@/components/common/GarmentArt'
 import type { PortfolioItem } from '@/types'
 
+/** Kartu lookbook: foto besar + keterangan ringkas. */
 export default function PortfolioCard({ item }: { item: PortfolioItem }) {
   return (
-    <article className="panel overflow-hidden transition-colors hover:border-primary">
-      <div className="border-b border-border bg-background bg-grid p-6">
+    <article className="group">
+      <div className="relative aspect-[4/5] overflow-hidden bg-muted">
         {item.gambar
-          ? <img src={item.gambar} alt={item.judul} className="mx-auto h-44 w-full object-cover" loading="lazy" />
-          : <GarmentArt kategori={item.kategori} warna={item.warna} className="mx-auto h-44 w-44" />}
+          ? <img src={item.gambar} alt={item.judul} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
+          : <GarmentArt kategori={item.kategori} warna={item.warna} className="absolute inset-[15%] h-[70%] w-[70%]" />}
+        <span className="tag absolute left-3 top-3">{item.jumlah} pcs</span>
       </div>
-      <div className="space-y-2 p-4">
-        <p className="label-tech">{item.jumlah} pcs // <span className="text-primary">{item.teknik}</span></p>
-        <h3 className="text-2xl">{item.judul}</h3>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-          <dt className="label-tech">Teknik</dt><dd>{item.teknik}</dd>
-          <dt className="label-tech">Bahan</dt><dd>{item.bahan}</dd>
-          <dt className="label-tech">Batch</dt><dd>{item.jumlah} pcs</dd>
-        </dl>
-      </div>
+      <h3 className="mt-3 text-2xl">{item.judul}</h3>
+      <p className="mt-1 text-xs uppercase tracking-[0.12em] text-muted-foreground">{item.teknik} · {item.bahan}</p>
     </article>
   )
 }

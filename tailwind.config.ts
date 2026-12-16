@@ -4,7 +4,7 @@ import animate from 'tailwindcss-animate'
 const c = (v: string) => `hsl(var(--${v}) / <alpha-value>)`
 
 const config: Config = {
-  darkMode: ['class'],
+  darkMode: ['class'], // tidak dipakai: hanya tema terang
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
     container: { center: true, padding: '1.25rem', screens: { '2xl': '1400px' } },
@@ -25,16 +25,20 @@ const config: Config = {
         warning: c('warning'),
       },
       fontFamily: {
-        display: ['var(--font-display)', 'Impact', 'sans-serif'],
-        heading: ['var(--font-display)', 'Impact', 'sans-serif'],
+        display: ['var(--font-display)', 'Arial Narrow', 'sans-serif'],
+        heading: ['var(--font-display)', 'Arial Narrow', 'sans-serif'],
+        gothic: ['var(--font-gothic)', 'serif'],
         body: ['var(--font-sans)', 'system-ui', 'sans-serif'],
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
-        mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
+        // Label kecil memakai grotesk yang sama (gaya toko streetwear), bukan monospace.
+        mono: ['var(--font-sans)', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        hard: '4px 4px 0 0 hsl(var(--hard-shadow))',
-        'hard-red': '4px 4px 0 0 hsl(var(--primary))',
-        'hard-sm': '2px 2px 0 0 hsl(var(--hard-shadow))',
+        // Gaya baru datar: bayangan lama dinetralkan, hanya "offset" untuk stempel ala logo.
+        hard: '0 0 #0000',
+        'hard-red': '0 0 #0000',
+        'hard-sm': '0 0 #0000',
+        offset: '3px 3px 0 0 hsl(var(--foreground))',
       },
     },
   },

@@ -1,59 +1,50 @@
 import Link from 'next/link'
-import { MessageCircle, Palette, Ruler, Truck } from 'lucide-react'
 import Logo from './Logo'
 import { categories, categoryLabel } from '@/utils/labels'
 
-const head = 'mb-4 inline-block border-b-2 border-primary pb-1 font-display text-lg uppercase'
-const item = 'font-mono text-[11px] font-bold uppercase tracking-widest text-foreground/75 hover:text-primary'
-
-const perks = [
-  { i: Palette, t: 'Desain sendiri di studio 3D' },
-  { i: Ruler, t: 'Ukuran cetak akurat dalam cm' },
-  { i: MessageCircle, t: 'Konsultasi gratis via WhatsApp' },
-  { i: Truck, t: 'Dikirim atau ambil di workshop' },
-]
+const head = 'mb-4 text-xs font-bold uppercase tracking-[0.16em]'
+const item = 'text-sm text-background/70 hover:text-background hover:underline underline-offset-4'
 
 export default function Footer() {
   return (
-    <footer className="mt-24">
-      <div className="border-y-2 border-primary bg-card">
-        <ul className="mx-auto grid max-w-7xl gap-4 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
-          {perks.map(({ i: Icon, t }) => (
-            <li key={t} className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-widest"><Icon className="h-4 w-4 text-primary" /> {t}</li>
-          ))}
-        </ul>
+    <footer className="mt-24 bg-foreground text-background">
+      {/* Wordmark besar */}
+      <div className="overflow-hidden border-b border-background/15">
+        <p className="mx-auto max-w-[1600px] select-none px-4 pt-10 font-display text-[19vw] font-extrabold uppercase leading-[0.8] tracking-tight text-primary [font-variation-settings:'wdth'_78] sm:px-6 lg:text-[15rem]" aria-hidden>Fakelab</p>
       </div>
-      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-4">
+
+      <div className="mx-auto grid max-w-[1600px] gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
-          <Logo sub={false} />
-          <p className="mt-5 max-w-xs text-sm text-muted-foreground">Workshop sablon & produksi apparel custom untuk brand, komunitas, dan event. Rancang, cek 3D, tahu harganya, baru pesan.</p>
+          <Logo invert />
+          <p className="mt-5 max-w-sm text-sm text-background/70">Sablon & apparel custom untuk brand, komunitas, dan event. Rancang sendiri, lihat 3D-nya, tahu harganya, baru pesan.</p>
+          <Link href="/customizer" className="btn btn-primary mt-6 hover:border-background hover:bg-background hover:text-foreground">Mulai desain →</Link>
         </div>
         <div>
-          <p className={head}>Workshop</p>
-          <p className="font-display text-xl uppercase">FAKELAB Studio</p>
-          <p className="mt-1 text-sm text-muted-foreground">Gresik, Jawa Timur</p>
-          <p className="label-tech mt-4">Jam operasional</p>
-          <p className="mt-1 font-mono text-xs">Senin – Sabtu · 09.00 – 17.00 WIB</p>
-          <p className="font-mono text-xs text-primary">Minggu libur</p>
-        </div>
-        <div>
-          <p className={head}>Produk</p>
-          <ul className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+          <p className={head}>Shop</p>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-1">
             {categories.map((c) => <li key={c}><Link className={item} href={`/katalog?kategori=${c}`}>{categoryLabel[c]}</Link></li>)}
           </ul>
         </div>
         <div>
           <p className={head}>Bantuan</p>
           <ul className="space-y-2">
-            {[['/panduan', 'Panduan sablon & tinta'], ['/pricelist', 'Pricelist & simulasi'], ['/status-order', 'Lacak status order'], ['/portofolio', 'Portofolio'], ['/kontak', 'Hubungi kami']].map(([h, l]) => (
+            {[['/panduan', 'Panduan sablon & tinta'], ['/pricelist', 'Pricelist & simulasi'], ['/status-order', 'Lacak pesanan'], ['/portofolio', 'Lookbook'], ['/kontak', 'Hubungi kami']].map(([h, l]) => (
               <li key={h}><Link className={item} href={h}>{l}</Link></li>
             ))}
           </ul>
         </div>
+        <div>
+          <p className={head}>Workshop</p>
+          <p className="text-sm text-background/70">FAKELAB Studio<br />Gresik, Jawa Timur</p>
+          <p className="mt-4 text-sm text-background/70">Senin – Sabtu<br />09.00 – 17.00 WIB</p>
+        </div>
       </div>
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 border-t border-border px-5 py-6">
-        <p className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">© {new Date().getFullYear()} FAKELAB. Semua hak dilindungi.</p>
-        <span className="rotate-1 border-2 border-border bg-card px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest shadow-hard">Dicetak tangan · Gresik</span>
+
+      <div className="border-t border-background/15">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-5 text-[11px] uppercase tracking-[0.14em] text-background/60 sm:px-6">
+          <p>© {new Date().getFullYear()} FAKELAB. Semua hak dilindungi.</p>
+          <p>Indonesia · IDR Rp</p>
+        </div>
       </div>
     </footer>
   )

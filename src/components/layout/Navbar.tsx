@@ -1,32 +1,35 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Menu, MessageCircle, Radar, ShoppingCart, User, X } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { Menu, Search, ShoppingBag, User, X } from 'lucide-react'
 import NavLink from './NavLink'
-import ThemeToggle from './ThemeToggle'
 import Logo from './Logo'
 import { useCartStore } from '@/stores/cartStore'
 import { useAuthStore } from '@/stores/authStore'
-import { waLink } from '@/utils/format'
 import { homeFor } from '@/utils/nav'
 
-const links = [
-  { to: '/katalog', label: 'Katalog' },
-  { to: '/pricelist', label: 'Harga & Simulasi' },
+const left = [
+  { to: '/katalog', label: 'Shop' },
+  { to: '/customizer', label: 'Studio 3D' },
+  { to: '/pricelist', label: 'Harga' },
+  { to: '/portofolio', label: 'Lookbook' },
+]
+const right = [
   { to: '/panduan', label: 'Panduan' },
-  { to: '/portofolio', label: 'Portofolio' },
+  { to: '/status-order', label: 'Lacak Order' },
   { to: '/kontak', label: 'Kontak' },
 ]
 
-const ticker = ['Desain sendiri', 'Lihat mockup 3D', 'Harga langsung keluar', 'Checkout langsung atau nego', 'Konsultasi WhatsApp', 'Tanpa biaya tersembunyi']
+const ticker = ['Gratis konsultasi desain via WhatsApp', 'Mulai 12 pcs', 'Mockup 3D & estimasi harga langsung', 'Diskon grosir otomatis', 'Bisa nego untuk order besar']
 
-/** Pita merah berjalan di paling atas, seperti label produksi. */
+/** Pita pengumuman hitam di paling atas. */
 export function Ticker() {
-  const row = ticker.map((t) => `${t} ▌`).join('  ')
+  const row = ticker.join('   ✦   ')
   return (
-    <div className="overflow-hidden bg-primary py-1.5 text-primary-foreground" aria-hidden>
-      <div className="marquee flex w-max gap-8 whitespace-nowrap font-mono text-[10px] font-bold uppercase tracking-[0.18em]">
-        <span>{row}</span><span>{row}</span><span>{row}</span><span>{row}</span>
+    <div className="overflow-hidden bg-foreground py-2 text-background" aria-hidden>
+      <div className="marquee flex w-max gap-12 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.16em]">
+        <span>{row}   ✦</span><span>{row}   ✦</span><span>{row}   ✦</span><span>{row}   ✦</span>
       </div>
     </div>
   )
@@ -34,50 +37,81 @@ export function Ticker() {
 
 export default function Navbar() {
   const [open, setOpen] = useState(false)
+  const [cari, setCari] = useState(false)
+  const [q, setQ] = useState('')
+  const router = useRouter()
   const count = useCartStore((s) => s.items.length)
   const user = useAuthStore((s) => s.user)
+  useEffect(() => { document.body.style.overflow = open ? 'hidden' : '' }, [open])
+
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-widest transition-colors ${isActive ? 'bg-primary text-primary-foreground' : 'text-foreground/80 hover:text-primary'}`
+    `text-xs font-bold uppercase tracking-[0.14em] underline-offset-[6px] decoration-2 hover:underline ${isActive ? 'underline decoration-primary' : ''}`
+  const submit = (e: React.FormEvent) => { e.preventDefault(); setCari(false); router.push(`/katalog${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`) }
+  const icon = 'grid h-10 w-10 place-items-center hover:text-primary'
 
   return (
-    <header className="sticky top-0 z-40 border-b-2 border-border bg-background/95 backdrop-blur">
+    <header className="sticky top-0 z-40 bg-background">
       <Ticker />
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-5">
-        <Logo onClick={() => setOpen(false)} />
+      <div className="border-b border-border">
+        <div className="mx-auto grid h-16 max-w-[1600px] grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 sm:px-6">
+          <div className="flex items-center gap-6">
+            <button className={`${icon} -ml-2 lg:hidden`} onClick={() => setOpen(true)} aria-label="Buka menu"><Menu className="h-5 w-5" /></button>
+            <nav className="hidden items-center gap-6 lg:flex" aria-label="Navigasi utama">
+              {left.map((l) => <NavLink key={l.to} href={l.to} className={linkCls}>{l.label}</NavLink>)}
+            </nav>
+          </div>
 
-        <nav className="hidden items-center gap-1 xl:flex" aria-label="Navigasi utama">
-          {links.map((l) => <NavLink key={l.to} href={l.to} className={linkCls}>{l.label}</NavLink>)}
-          <NavLink href="/status-order" className={linkCls}><span className="inline-flex items-center gap-1.5"><Radar className="h-3.5 w-3.5" /> Lacak Order</span></NavLink>
-        </nav>
+          <Logo onClick={() => setOpen(false)} />
 
-        <div className="flex items-center gap-1.5">
-          <Link href="/customizer" className="btn btn-cream mr-2 hidden h-9 md:inline-flex">Mulai Desain</Link>
-          <ThemeToggle />
-          <Link href="/keranjang" className="relative p-2 hover:text-primary" aria-label={`Keranjang, ${count} item`}>
-            <ShoppingCart className="h-5 w-5" />
-            {count > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center bg-primary px-1 font-mono text-[10px] font-bold text-primary-foreground">{count}</span>}
-          </Link>
-          <Link href={user ? homeFor[user.role] : '/login'} className="grid h-9 w-9 place-items-center rounded-full border-2 border-primary bg-primary/15 text-primary hover:bg-primary hover:text-primary-foreground" aria-label={user ? 'Dashboard' : 'Masuk'}>
-            <User className="h-4 w-4" />
-          </Link>
-          <button className="p-2 hover:text-primary xl:hidden" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Menu">
-            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+          <div className="flex items-center justify-end gap-6">
+            <nav className="hidden items-center gap-6 xl:flex" aria-label="Navigasi bantuan">
+              {right.map((l) => <NavLink key={l.to} href={l.to} className={linkCls}>{l.label}</NavLink>)}
+            </nav>
+            <div className="flex items-center">
+              <button className={`${icon} hidden sm:grid`} onClick={() => setCari((c) => !c)} aria-label="Cari produk" aria-expanded={cari}><Search className="h-5 w-5" /></button>
+              <Link href={user ? homeFor[user.role] : '/login'} className={icon} aria-label={user ? 'Akun saya' : 'Masuk'}><User className="h-5 w-5" /></Link>
+              <Link href="/keranjang" className={`${icon} relative`} aria-label={`Keranjang, ${count} item`}>
+                <ShoppingBag className="h-5 w-5" />
+                {count > 0 && <span className="absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">{count}</span>}
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
 
+      {cari && (
+        <form onSubmit={submit} className="border-b border-border bg-background">
+          <div className="mx-auto flex max-w-[1600px] items-center gap-3 px-4 py-3 sm:px-6">
+            <Search className="h-5 w-5 text-muted-foreground" />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari kaos, hoodie, totebag…" aria-label="Cari produk"
+              className="h-10 flex-1 bg-transparent text-lg font-semibold uppercase tracking-wide outline-none placeholder:text-muted-foreground/60" />
+            <button type="button" onClick={() => setCari(false)} className={icon} aria-label="Tutup pencarian"><X className="h-5 w-5" /></button>
+          </div>
+        </form>
+      )}
+
+      {/* Menu laci seluler */}
       {open && (
-        <nav className="border-t-2 border-border bg-background px-5 py-4 xl:hidden" aria-label="Navigasi seluler">
-          <ul className="flex flex-col gap-2">
-            {[...links, { to: '/status-order', label: 'Lacak Order' }].map((l) => <li key={l.to}><NavLink href={l.to} className={linkCls} onClick={() => setOpen(false)}>{l.label}</NavLink></li>)}
-            <li className="grid gap-2 pt-2 sm:grid-cols-2">
-              <Link href="/customizer" className="btn btn-cream" onClick={() => setOpen(false)}>Mulai Desain</Link>
-              <a className="btn btn-primary" target="_blank" rel="noreferrer" href={waLink('Halo FAKELAB, saya ingin konsultasi.')}>
-                <MessageCircle className="h-4 w-4" /> Konsultasi WA
-              </a>
-            </li>
-          </ul>
-        </nav>
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <button className="absolute inset-0 bg-foreground/40" onClick={() => setOpen(false)} aria-label="Tutup menu" />
+          <nav className="absolute inset-y-0 left-0 flex w-[85%] max-w-sm flex-col bg-background">
+            <div className="flex h-16 items-center justify-between border-b border-border px-4">
+              <Logo onClick={() => setOpen(false)} />
+              <button className={icon} onClick={() => setOpen(false)} aria-label="Tutup menu"><X className="h-5 w-5" /></button>
+            </div>
+            <ul className="flex-1 overflow-y-auto">
+              {[...left, ...right].map((l) => (
+                <li key={l.to} className="border-b border-border">
+                  <Link href={l.to} onClick={() => setOpen(false)} className="flex items-center justify-between px-4 py-4 font-display text-2xl font-extrabold uppercase [font-stretch:78%] hover:text-primary">{l.label}<span aria-hidden>→</span></Link>
+                </li>
+              ))}
+            </ul>
+            <div className="grid gap-2 p-4">
+              <Link href="/customizer" onClick={() => setOpen(false)} className="btn btn-primary">Mulai desain</Link>
+              <Link href={user ? homeFor[user.role] : '/login'} onClick={() => setOpen(false)} className="btn btn-outline">{user ? 'Akun saya' : 'Masuk / Daftar'}</Link>
+            </div>
+          </nav>
+        </div>
       )}
     </header>
   )

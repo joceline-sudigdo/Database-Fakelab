@@ -91,13 +91,13 @@ export default function CustomizerPage() {
       techniqueId: techs.some((t) => t.id === config.techniqueId) ? config.techniqueId : techs[0]?.id ?? config.techniqueId,
       printSize: okSizes.includes(config.printSize) ? config.printSize : okSizes[0],
     })
-    viewer.current?.setView(areaSide(area))
+    viewer.current?.focusArea(area)
   }
   const onSide = (s: 'front' | 'back') => { set({ side: s }); viewer.current?.setView(s) }
   const onArea = (a: PrintArea) => {
     const okSizes = product ? allowedPrintSizes(product.kategori) : []
     set({ printArea: a, side: areaSide(a), printSize: okSizes.includes(areaDefaultSize[a]) ? areaDefaultSize[a] : okSizes[0] ?? areaDefaultSize[a], artworkTransform: { x: 0, y: 0, scale: 1 } })
-    viewer.current?.setView(areaSide(a))
+    viewer.current?.focusArea(a)
   }
 
   const exportPng = async () => {
