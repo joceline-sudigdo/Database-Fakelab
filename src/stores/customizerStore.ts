@@ -3,7 +3,7 @@ import type { CustomizerConfig } from '@/types'
 
 export const initialConfig = (): CustomizerConfig => ({
   productId: 'p-tshirt', side: 'front', techniqueId: 't-plastisol', printSize: 'A4', printArea: 'front_chest',
-  fabricId: 'f-24s', fabricColor: '#2b2f36',
+  fabricId: 'f-24s', fabricColor: '#ffffff', // putih: model hitam sulit terlihat di latar viewer
   sizes: { S: 0, M: 0, L: 0, XL: 0, '2XL': 0, '3XL': 0, ALL: 0 },
   artworkTransform: { x: 0, y: 0, scale: 1 },
 })

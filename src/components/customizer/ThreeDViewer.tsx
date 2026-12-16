@@ -9,9 +9,9 @@ import ApparelModel, { PlaceholderApparel } from './ApparelModel'
 import ArtworkTexture, { type ArtworkProps } from './ArtworkTexture'
 import ModelControls from './ModelControls'
 import { isLowPowerDevice, isWebGLAvailable } from '@/utils/webgl'
-import type { ProductCategory, ViewSide } from '@/types'
+import type { PrintArea, ProductCategory, ViewSide } from '@/types'
 
-export interface ViewerHandle { setView: (s: ViewSide) => void; exportPng: () => Promise<Blob | null> }
+export interface ViewerHandle { setView: (s: ViewSide) => void; focusArea: (a: PrintArea) => void; exportPng: () => Promise<Blob | null> }
 
 class Boundary extends Component<{ fallback: ReactNode; onError: () => void; children: ReactNode }, { err: boolean }> {
   state = { err: false }
@@ -54,6 +54,8 @@ const ThreeDViewer = forwardRef<ViewerHandle, Props>(function ThreeDViewer({ mod
   const goTo = (a: number) => { controls.current?.setAzimuthalAngle(a); controls.current?.update() }
   useImperativeHandle(ref, () => ({
     setView: (s) => goTo(s === 'front' ? 0 : Math.PI),
+    // Lengan kiri pemakai ada di sisi +X, jadi kamera diputar 90° ke kanan.
+    focusArea: (a) => goTo(a === 'back_a3' ? Math.PI : a === 'left_sleeve' && !usingPlaceholder ? Math.PI / 2 : 0),
     exportPng: () => new Promise((res) => {
       const b = bridge.current
       if (!b) return res(null)
@@ -70,14 +72,11 @@ const ThreeDViewer = forwardRef<ViewerHandle, Props>(function ThreeDViewer({ mod
 
   return (
     <div className={`panel relative overflow-hidden bg-background bg-grid ${className}`}>
-      {/* Bingkai "meja cetak": label kamera + tanda registrasi di sudut */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between border-b border-border bg-card/90 px-3 py-2">
+      {/* Label kamera di atas viewer */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between border-b border-border bg-background/90 px-3 py-2">
         <span className="label-tech"><span className="text-primary">■</span> Mockup 3D · {auto ? 'putar otomatis' : 'drag untuk memutar'}</span>
-        <span className="stamp rotate-2 px-2 py-0.5 text-[9px]">CAD preview 3D</span>
+        <span className="tag bg-primary text-primary-foreground">Preview 3D</span>
       </div>
-      {['left-3 top-14 border-l-2 border-t-2', 'right-3 top-14 border-r-2 border-t-2', 'left-3 bottom-16 border-b-2 border-l-2', 'right-3 bottom-16 border-b-2 border-r-2'].map((c) => (
-        <span key={c} aria-hidden className={`pointer-events-none absolute z-10 h-5 w-5 border-primary/70 ${c}`} />
-      ))}
       <Canvas shadows={!low} dpr={low ? [1, 1.25] : [1, 2]} camera={{ position: [0, 0, 4.2], fov: 35 }} gl={{ preserveDrawingBuffer: true, antialias: !low }}>
         <Bridge apiRef={bridge} />
         <ambientLight intensity={0.6} />
@@ -90,7 +89,7 @@ const ThreeDViewer = forwardRef<ViewerHandle, Props>(function ThreeDViewer({ mod
               <ApparelModel url={modelUrl} color={color} onRoot={onRoot} />
             </Boundary>
           )}
-          {root && artwork && <ArtworkTexture root={root} category={category} {...artwork} />}
+          {root && artwork && <ArtworkTexture root={root} category={category} placeholder={usingPlaceholder} {...artwork} />}
           <ContactShadows position={[0, -1.05, 0]} opacity={0.4} scale={6} blur={2.4} far={2} />
         </Suspense>
         <OrbitControls ref={(c) => { controls.current = c as unknown as OrbitControlsImpl | null }} enablePan={false} enableDamping minDistance={2} maxDistance={7} autoRotate={auto} autoRotateSpeed={1.5} />
