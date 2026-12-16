@@ -1,0 +1,706 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model ai_settings {
+  key        String  @id @db.VarChar(50)
+  value      String  @db.VarChar(100)
+  keterangan String? @db.VarChar(255)
+}
+
+model aspect_defs {
+  id                      Int                       @id @default(autoincrement())
+  category_id             Int
+  kode                    String                    @db.VarChar(30)
+  label                   String                    @db.VarChar(60)
+  product_categories      product_categories        @relation(fields: [category_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  human_labels            human_labels[]
+  recommendation_warnings recommendation_warnings[]
+  review_aspects          review_aspects[]
+  spec_aggregates         spec_aggregates[]
+
+  @@unique([category_id, kode])
+}
+
+model attribute_defs {
+  id                        Int                         @id @default(autoincrement())
+  category_id               Int
+  kode                      String                      @db.VarChar(30)
+  label                     String                      @db.VarChar(60)
+  sumber                    attribute_source
+  capability_tipe           capability_type?
+  nilai_contoh              String[]                    @default([])
+  product_categories        product_categories          @relation(fields: [category_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  market_product_attributes market_product_attributes[]
+  spec_aggregates           spec_aggregates[]
+
+  @@unique([category_id, kode])
+}
+
+model chat_messages {
+  id                      Int                     @id @default(autoincrement())
+  request_id              Int
+  role                    chat_role
+  konten                  String
+  created_at              DateTime                @default(now()) @db.Timestamptz(6)
+  recommendation_requests recommendation_requests @relation(fields: [request_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model discount_tiers {
+  id      Int      @id @default(autoincrement())
+  min_qty Int      @unique
+  persen  Decimal? @db.Decimal(5, 2)
+  catatan String?  @db.VarChar(255)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model expenses {
+  id         Int      @id @default(autoincrement())
+  tanggal    DateTime @db.Date
+  deskripsi  String   @db.VarChar(255)
+  jumlah     Int
+  created_by Int?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  users      users?   @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model fabric_categories {
+  fabric_id          Int
+  category_id        Int
+  product_categories product_categories @relation(fields: [category_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fabrics            fabrics            @relation(fields: [fabric_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([fabric_id, category_id])
+}
+
+model fabrics {
+  id                      Int                       @id @default(autoincrement())
+  nama                    String                    @unique @db.VarChar(80)
+  tambahan                Int                       @default(0)
+  deskripsi               String?
+  aktif                   Boolean                   @default(true)
+  fabric_categories       fabric_categories[]
+  order_items             order_items[]
+  portfolio_items         portfolio_items[]
+  production_capabilities production_capabilities[]
+}
+
+model human_labels {
+  id             Int             @id @default(autoincrement())
+  review_id      Int
+  annotator_id   Int
+  aspect_def_id  Int
+  sentimen       sentiment_label
+  created_at     DateTime        @default(now()) @db.Timestamptz(6)
+  users          users           @relation(fields: [annotator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  aspect_defs    aspect_defs     @relation(fields: [aspect_def_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  market_reviews market_reviews  @relation(fields: [review_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([review_id, annotator_id, aspect_def_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model market_product_attributes {
+  market_product_id Int
+  attribute_def_id  Int
+  nilai             String           @db.VarChar(80)
+  sumber            attribute_source
+  confidence        Decimal?         @db.Decimal(3, 2)
+  model_version     String           @db.VarChar(60)
+  extracted_at      DateTime         @default(now()) @db.Timestamptz(6)
+  verified_by_human Boolean          @default(false)
+  attribute_defs    attribute_defs   @relation(fields: [attribute_def_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  market_products   market_products  @relation(fields: [market_product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([market_product_id, attribute_def_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model market_products {
+  id                        Int                         @id @default(autoincrement())
+  source_id                 Int
+  category_id               Int
+  external_ref              String                      @db.VarChar(50)
+  url                       String?                     @db.VarChar(500)
+  judul                     String                      @db.VarChar(255)
+  deskripsi                 String?
+  sub_jenis                 String?                     @db.VarChar(40)
+  harga                     Int
+  kelas_harga               price_class?
+  terjual_total             Int                         @default(0)
+  terjual_perkiraan         Boolean                     @default(false)
+  rating_avg                Decimal?                    @db.Decimal(2, 1)
+  jumlah_ulasan             Int                         @default(0)
+  tanggal_tayang            DateTime?                   @db.Date
+  image_url                 String?                     @db.VarChar(500)
+  is_watchlist              Boolean                     @default(false)
+  first_seen_at             DateTime                    @default(now()) @db.Timestamptz(6)
+  last_seen_at              DateTime                    @default(now()) @db.Timestamptz(6)
+  market_product_attributes market_product_attributes[]
+  product_categories        product_categories          @relation(fields: [category_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  market_sources            market_sources              @relation(fields: [source_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  market_reviews            market_reviews[]
+  market_snapshots          market_snapshots[]
+  recommendation_evidence   recommendation_evidence[]
+
+  @@unique([source_id, external_ref])
+  @@index([category_id, kelas_harga], map: "idx_market_products_cat_class")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model market_reviews {
+  id                   Int              @id @default(autoincrement())
+  market_product_id    Int
+  rating               Int              @db.SmallInt
+  teks                 String
+  text_hash            String           @db.Char(64)
+  tanggal_ulasan       DateTime?        @db.Date
+  ada_foto_pembeli     Boolean          @default(false)
+  is_meaningful        Boolean?
+  is_duplicate_suspect Boolean          @default(false)
+  is_sarcasm_suspect   Boolean          @default(false)
+  processed_at         DateTime?        @db.Timestamptz(6)
+  human_labels         human_labels[]
+  market_products      market_products  @relation(fields: [market_product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  review_aspects       review_aspects[]
+
+  @@unique([market_product_id, text_hash])
+  @@index([market_product_id], map: "idx_reviews_product")
+}
+
+model market_snapshots {
+  id                Int             @id @default(autoincrement())
+  market_product_id Int
+  run_id            Int?
+  captured_at       DateTime        @default(now()) @db.Timestamptz(6)
+  harga             Int
+  terjual_total     Int
+  rating_avg        Decimal?        @db.Decimal(2, 1)
+  jumlah_ulasan     Int?
+  market_products   market_products @relation(fields: [market_product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  pipeline_runs     pipeline_runs?  @relation(fields: [run_id], references: [id], onUpdate: NoAction)
+
+  @@unique([market_product_id, captured_at])
+}
+
+model market_sources {
+  id              Int               @id @default(autoincrement())
+  kode            String            @unique @db.VarChar(30)
+  nama            String            @db.VarChar(80)
+  jenis           String            @db.VarChar(30)
+  market_products market_products[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model order_item_sizes {
+  order_item_id Int
+  size          size_key
+  qty           Int
+  order_items   order_items @relation(fields: [order_item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([order_item_id, size])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model order_items {
+  id                Int                @id @default(autoincrement())
+  order_id          Int
+  product_id        Int
+  fabric_id         Int
+  technique_id      Int
+  print_size_kode   String             @db.VarChar(10)
+  print_area        print_area
+  side              view_side          @default(front)
+  warna_kain        String             @db.Char(7)
+  artwork_url       String?            @db.VarChar(255)
+  artwork_transform Json               @default("{\"x\": 0, \"y\": 0, \"scale\": 1}")
+  unit_price        Int
+  quantity          Int
+  discount_percent  Decimal            @default(0) @db.Decimal(5, 2)
+  film_fee          Int                @default(0)
+  subtotal          Int
+  price_snapshot    Json
+  order_item_sizes  order_item_sizes[]
+  fabrics           fabrics            @relation(fields: [fabric_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders            orders             @relation(fields: [order_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  print_sizes       print_sizes        @relation(fields: [print_size_kode], references: [kode], onDelete: NoAction, onUpdate: NoAction)
+  products          products           @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  print_techniques  print_techniques   @relation(fields: [technique_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([order_id], map: "idx_order_items_order")
+}
+
+model order_status_history {
+  id         Int          @id @default(autoincrement())
+  order_id   Int
+  status     order_status
+  catatan    String?
+  changed_by Int?
+  waktu      DateTime     @default(now()) @db.Timestamptz(6)
+  users      users?       @relation(fields: [changed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders     orders       @relation(fields: [order_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([order_id], map: "idx_status_history_order")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model orders {
+  id                   Int                    @id @default(autoincrement())
+  kode                 String                 @unique @db.VarChar(20)
+  user_id              Int
+  mode                 order_mode
+  status               order_status           @default(pending)
+  catatan              String?
+  estimasi_total       Int
+  harga_final          Int?
+  catatan_nego         String?
+  penerima_nama        String                 @db.VarChar(100)
+  penerima_telepon     String                 @db.VarChar(20)
+  alamat               String
+  kota                 String                 @db.VarChar(60)
+  kode_pos             String                 @db.VarChar(10)
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime               @default(now()) @db.Timestamptz(6)
+  order_items          order_items[]
+  order_status_history order_status_history[]
+  users                users                  @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  payment_proofs       payment_proofs[]
+  stock_logs           stock_logs[]
+
+  @@index([status], map: "idx_orders_status")
+  @@index([user_id], map: "idx_orders_user")
+}
+
+model payment_proofs {
+  id          Int          @id @default(autoincrement())
+  order_id    Int
+  file_url    String       @db.VarChar(255)
+  file_name   String       @db.VarChar(150)
+  mime        String       @db.VarChar(50)
+  status      proof_status @default(menunggu)
+  alasan      String?
+  uploaded_at DateTime     @default(now()) @db.Timestamptz(6)
+  verified_by Int?
+  verified_at DateTime?    @db.Timestamptz(6)
+  orders      orders       @relation(fields: [order_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users       users?       @relation(fields: [verified_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([order_id], map: "idx_payment_order")
+}
+
+model pipeline_runs {
+  id                      Int                       @id @default(autoincrement())
+  mode                    pipeline_mode
+  category_id             Int?
+  status                  run_status                @default(berjalan)
+  triggered_by            Int?
+  started_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  finished_at             DateTime?                 @db.Timestamptz(6)
+  jumlah_produk           Int                       @default(0)
+  jumlah_ulasan           Int                       @default(0)
+  api_calls               Int                       @default(0)
+  model_version           String?                   @db.VarChar(60)
+  error_log               String?
+  market_snapshots        market_snapshots[]
+  product_categories      product_categories?       @relation(fields: [category_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users                   users?                    @relation(fields: [triggered_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  recommendation_requests recommendation_requests[]
+  spec_aggregates         spec_aggregates[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model portfolio_items {
+  id                 Int                @id @default(autoincrement())
+  judul              String             @db.VarChar(120)
+  category_id        Int
+  technique_id       Int?
+  fabric_id          Int?
+  jumlah             Int
+  warna              String?            @db.Char(7)
+  gambar_url         String?            @db.VarChar(255)
+  created_at         DateTime           @default(now()) @db.Timestamptz(6)
+  product_categories product_categories @relation(fields: [category_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  fabrics            fabrics?           @relation(fields: [fabric_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  print_techniques   print_techniques?  @relation(fields: [technique_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model print_sizes {
+  kode        String        @id @db.VarChar(10)
+  label       String        @db.VarChar(20)
+  dimensi     String        @db.VarChar(30)
+  tambahan    Int           @default(0)
+  order_items order_items[]
+}
+
+model print_techniques {
+  id                      Int                       @id @default(autoincrement())
+  nama                    String                    @unique @db.VarChar(80)
+  tambahan                Int                       @default(0)
+  deskripsi               String?
+  aktif                   Boolean                   @default(true)
+  order_items             order_items[]
+  portfolio_items         portfolio_items[]
+  production_capabilities production_capabilities[]
+  technique_categories    technique_categories[]
+}
+
+model product_categories {
+  id                      Int                       @id @default(autoincrement())
+  kode                    String                    @unique @db.VarChar(20)
+  nama                    String                    @db.VarChar(50)
+  aspect_defs             aspect_defs[]
+  attribute_defs          attribute_defs[]
+  fabric_categories       fabric_categories[]
+  market_products         market_products[]
+  pipeline_runs           pipeline_runs[]
+  portfolio_items         portfolio_items[]
+  production_capabilities production_capabilities[]
+  products                products[]
+  recommendation_requests recommendation_requests[]
+  spec_aggregates         spec_aggregates[]
+  technique_categories    technique_categories[]
+  trend_points            trend_points[]
+}
+
+model production_capabilities {
+  id                 Int                 @id @default(autoincrement())
+  category_id        Int?
+  tipe               capability_type
+  nama               String              @db.VarChar(80)
+  tersedia           Boolean             @default(true)
+  fabric_id          Int?
+  technique_id       Int?
+  catatan            String?             @db.VarChar(255)
+  updated_at         DateTime            @default(now()) @db.Timestamptz(6)
+  product_categories product_categories? @relation(fields: [category_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fabrics            fabrics?            @relation(fields: [fabric_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  print_techniques   print_techniques?   @relation(fields: [technique_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([category_id, tipe, nama])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model products {
+  id                     Int                @id @default(autoincrement())
+  category_id            Int
+  nama                   String             @db.VarChar(120)
+  deskripsi              String?
+  harga_dasar            Int
+  minimal_order          Int                @default(12)
+  estimasi_produksi_hari Int                @default(14)
+  gambar_url             String?            @db.VarChar(255)
+  model_url              String?            @db.VarChar(255)
+  stok                   Int                @default(0)
+  stok_minimum           Int                @default(0)
+  aktif                  Boolean            @default(true)
+  created_at             DateTime           @default(now()) @db.Timestamptz(6)
+  order_items            order_items[]
+  product_categories     product_categories @relation(fields: [category_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  stock_logs             stock_logs[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model recommendation_evidence {
+  recommendation_id Int
+  market_product_id Int
+  atribut_cocok     Int             @db.SmallInt
+  market_products   market_products @relation(fields: [market_product_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  recommendations   recommendations @relation(fields: [recommendation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([recommendation_id, market_product_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model recommendation_requests {
+  id                  Int                @id @default(autoincrement())
+  requested_by        Int
+  category_id         Int
+  aggregate_run_id    Int?
+  harga_min           Int
+  harga_max           Int
+  target_pasar        String             @db.VarChar(255)
+  sub_jenis           String[]           @default([]) @db.VarChar(40)
+  kelas_harga         price_class?
+  capability_snapshot Json
+  llm_used            Boolean            @default(true)
+  created_at          DateTime           @default(now()) @db.Timestamptz(6)
+  chat_messages       chat_messages[]
+  pipeline_runs       pipeline_runs?     @relation(fields: [aggregate_run_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  product_categories  product_categories @relation(fields: [category_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users               users              @relation(fields: [requested_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  recommendations     recommendations[]
+}
+
+model recommendation_warnings {
+  id                Int             @id @default(autoincrement())
+  recommendation_id Int
+  aspect_def_id     Int
+  level             warning_level
+  persen_keluhan    Decimal         @db.Decimal(5, 2)
+  jumlah_ulasan     Int
+  risiko_qc         Boolean         @default(false)
+  pesan             String
+  saran             String
+  aspect_defs       aspect_defs     @relation(fields: [aspect_def_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  recommendations   recommendations @relation(fields: [recommendation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model recommendations {
+  id                      Int                       @id @default(autoincrement())
+  request_id              Int
+  jalur                   rec_path
+  peringkat               Int                       @db.SmallInt
+  status_matriks          matrix_status
+  keyakinan               confidence_lvl
+  spesifikasi             Json
+  skor_permintaan         Decimal                   @db.Decimal(6, 3)
+  rasio_keluhan           Decimal?                  @db.Decimal(5, 2)
+  wilson_lower            Decimal?                  @db.Decimal(5, 2)
+  narasi                  String
+  poin_disukai            String[]                  @default([])
+  kekurangan_kapasitas    String[]                  @default([])
+  estimasi_hpp            Int?
+  prompt_visual           String?
+  feedback_skor           Int?                      @db.SmallInt
+  feedback_komentar       String?
+  recommendation_evidence recommendation_evidence[]
+  recommendation_warnings recommendation_warnings[]
+  recommendation_requests recommendation_requests   @relation(fields: [request_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([request_id, jalur, peringkat])
+}
+
+model review_aspects {
+  id             Int             @id @default(autoincrement())
+  review_id      Int
+  aspect_def_id  Int
+  sentimen       sentiment_label
+  bukti          String?         @db.VarChar(255)
+  model_version  String          @db.VarChar(60)
+  labeled_at     DateTime        @default(now()) @db.Timestamptz(6)
+  aspect_defs    aspect_defs     @relation(fields: [aspect_def_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  market_reviews market_reviews  @relation(fields: [review_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([review_id, aspect_def_id, model_version])
+  @@index([aspect_def_id, sentimen], map: "idx_review_aspects_aspek")
+}
+
+model spec_aggregates {
+  id                 Int                @id @default(autoincrement())
+  run_id             Int
+  category_id        Int
+  kelas_harga        price_class
+  attribute_def_id   Int?
+  nilai              String             @db.VarChar(160)
+  jumlah_produk      Int
+  rata2_jual_bulanan Decimal            @db.Decimal(10, 2)
+  skor_permintaan    Decimal            @db.Decimal(6, 3)
+  ulasan_bermakna    Int
+  aspek_terburuk_id  Int?
+  rasio_keluhan      Decimal?           @db.Decimal(5, 2)
+  wilson_lower       Decimal?           @db.Decimal(5, 2)
+  keyakinan          confidence_lvl
+  polarisasi         Boolean            @default(false)
+  status_matriks     matrix_status
+  detail_aspek       Json               @default("{}")
+  aspect_defs        aspect_defs?       @relation(fields: [aspek_terburuk_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  attribute_defs     attribute_defs?    @relation(fields: [attribute_def_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  product_categories product_categories @relation(fields: [category_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pipeline_runs      pipeline_runs      @relation(fields: [run_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([run_id, category_id, kelas_harga, attribute_def_id, nilai])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model stock_logs {
+  id         Int      @id @default(autoincrement())
+  product_id Int
+  delta      Int
+  catatan    String?  @db.VarChar(255)
+  order_id   Int?
+  user_id    Int?
+  waktu      DateTime @default(now()) @db.Timestamptz(6)
+  orders     orders?  @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  products   products @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users      users?   @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model store_settings {
+  key        String   @id @db.VarChar(50)
+  value      String   @db.VarChar(255)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model technique_categories {
+  technique_id       Int
+  category_id        Int
+  product_categories product_categories @relation(fields: [category_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  print_techniques   print_techniques   @relation(fields: [technique_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([technique_id, category_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model trend_points {
+  keyword            String              @db.VarChar(60)
+  geo                String              @default("ID") @db.VarChar(10)
+  tanggal            DateTime            @db.Date
+  category_id        Int?
+  nilai              Int                 @db.SmallInt
+  product_categories product_categories? @relation(fields: [category_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([keyword, geo, tanggal])
+}
+
+model users {
+  id                      Int                       @id @default(autoincrement())
+  nama                    String                    @db.VarChar(100)
+  email                   String                    @unique @db.VarChar(150)
+  telepon                 String?                   @db.VarChar(20)
+  password_hash           String                    @db.VarChar(255)
+  role                    user_role                 @default(customer)
+  aktif                   Boolean                   @default(true)
+  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  expenses                expenses[]
+  human_labels            human_labels[]
+  order_status_history    order_status_history[]
+  orders                  orders[]
+  payment_proofs          payment_proofs[]
+  pipeline_runs           pipeline_runs[]
+  recommendation_requests recommendation_requests[]
+  stock_logs              stock_logs[]
+}
+
+enum attribute_source {
+  vision
+  teks
+  manual
+}
+
+enum capability_type {
+  bahan
+  teknik_dekorasi
+  aksesori
+  mesin
+}
+
+enum chat_role {
+  user
+  assistant
+}
+
+enum confidence_lvl {
+  data_belum_cukup
+  sedang
+  tinggi
+}
+
+enum matrix_status {
+  rekomendasi_utama
+  warning_celah_perbaikan
+  niche_potensial
+  hindari
+  pantau
+}
+
+enum order_mode {
+  langsung_bayar
+  mau_nawar
+}
+
+enum order_status {
+  pending
+  perlu_klarifikasi
+  menunggu_pembayaran
+  menunggu_verifikasi
+  diproses
+  dikirim
+  selesai
+  dibatalkan
+}
+
+enum pipeline_mode {
+  full
+  watchlist
+  import
+  trends
+}
+
+enum price_class {
+  ekonomis
+  menengah
+  premium
+}
+
+enum print_area {
+  front_chest
+  left_chest
+  back_a3
+  left_sleeve
+  cap_front
+  cap_side
+  cap_back
+  bag_front
+  bag_back
+  wrap
+  one_side
+}
+
+enum proof_status {
+  menunggu
+  diterima
+  ditolak
+}
+
+enum rec_path {
+  siap_produksi
+  peluang_pasar
+}
+
+enum run_status {
+  berjalan
+  sukses
+  gagal
+  sebagian
+}
+
+enum sentiment_label {
+  positif
+  negatif
+  netral
+  ambigu
+}
+
+enum size_key {
+  S
+  M
+  L
+  XL
+  XXL  @map("2XL")
+  XXXL @map("3XL")
+  ALL
+}
+
+enum user_role {
+  customer
+  admin
+  owner
+}
+
+enum view_side {
+  front
+  back
+}
+
+enum warning_level {
+  tinggi
+  sedang
+}

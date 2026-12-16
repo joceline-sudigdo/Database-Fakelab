@@ -5,3 +5,12 @@ dist
 .env
 .env*.local
 *.tsbuildinfo
+server/node_modules
+server/dist
+server/uploads
+server/.env
+ai-service/.venv
+ai-service/.env
+ai-service/data/raw
+ai-service/data/external
+__pycache__/

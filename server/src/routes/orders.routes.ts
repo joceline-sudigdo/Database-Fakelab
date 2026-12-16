@@ -1,0 +1,105 @@
+import { Router } from 'express'
+import { z } from 'zod'
+import { order_mode, print_area, view_side } from '@prisma/client'
+import { prisma } from '../lib/prisma'
+import { AppError } from '../lib/errors'
+import { requireAuth } from '../middleware/auth'
+import { paymentUpload } from '../middleware/upload'
+import { createOrder, formatOrderResponse, orderInclude, uploadPaymentProof } from '../services/orders.service'
+
+const router = Router()
+
+const sizesSchema = z.object({
+  S: z.number().int().min(0).optional(),
+  M: z.number().int().min(0).optional(),
+  L: z.number().int().min(0).optional(),
+  XL: z.number().int().min(0).optional(),
+  '2XL': z.number().int().min(0).optional(),
+  '3XL': z.number().int().min(0).optional(),
+  ALL: z.number().int().min(0).optional(),
+})
+
+const createOrderSchema = z.object({
+  mode: z.nativeEnum(order_mode),
+  catatan: z.string().optional(),
+  penerima_nama: z.string().trim().min(1).max(100),
+  penerima_telepon: z.string().trim().min(6).max(20),
+  alamat: z.string().trim().min(3),
+  kota: z.string().trim().min(1).max(60),
+  kode_pos: z.string().trim().regex(/^\d{5}$/, 'Kode pos harus 5 angka'),
+  items: z
+    .array(
+      z.object({
+        product_id: z.number().int().positive(),
+        fabric_id: z.number().int().positive(),
+        technique_id: z.number().int().positive(),
+        print_size_kode: z.string().min(1),
+        print_area: z.nativeEnum(print_area),
+        side: z.nativeEnum(view_side).optional().default('front'),
+        warna_kain: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Warna kain harus format #RRGGBB'),
+        artwork_url: z.string().max(255).optional().nullable(),
+        artwork_transform: z
+          .object({ x: z.number(), y: z.number(), scale: z.number() })
+          .optional(),
+        sizes: sizesSchema,
+      }),
+    )
+    .min(1, 'Minimal 1 item di keranjang'),
+})
+
+router.post('/', requireAuth, async (req, res, next) => {
+  try {
+    const body = createOrderSchema.parse(req.body)
+    const order = await createOrder(req.user!, body)
+    res.status(201).json({ data: order })
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.get('/mine', requireAuth, async (req, res, next) => {
+  try {
+    const orders = await prisma.orders.findMany({
+      where: { user_id: req.user!.id },
+      include: orderInclude,
+      orderBy: { created_at: 'desc' },
+    })
+    res.json({ data: orders.map(formatOrderResponse) })
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.get('/:kode', requireAuth, async (req, res, next) => {
+  try {
+    const order = await prisma.orders.findUnique({
+      where: { kode: req.params.kode },
+      include: orderInclude,
+    })
+    if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.')
+    if (req.user!.role === 'customer' && order.user_id !== req.user!.id) {
+      throw new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki izin melihat pesanan ini.')
+    }
+    res.json({ data: formatOrderResponse(order) })
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.post('/:kode/payment-proof', requireAuth, paymentUpload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) {
+      throw new AppError(400, 'FILE_REQUIRED', 'File bukti pembayaran (JPG, PNG, atau PDF) wajib diunggah.')
+    }
+    const result = await uploadPaymentProof(req.params.kode, req.user!, {
+      file_url: `/uploads/${req.file.filename}`,
+      file_name: req.file.originalname,
+      mime: req.file.mimetype,
+    })
+    res.status(201).json({ data: result })
+  } catch (err) {
+    next(err)
+  }
+})
+
+export default router
