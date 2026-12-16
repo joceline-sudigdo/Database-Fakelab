@@ -15,3 +15,5 @@ __pycache__/
 # Data pribadi dan sisa modul AI: jangan pernah di-commit
 Laporan/
 ai-service/
+.vercel
+.env*

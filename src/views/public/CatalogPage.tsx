@@ -13,12 +13,12 @@ export default function CatalogPage() {
   const params = useSearchParams()
   const router = useRouter()
   const pathname = usePathname()
-  const kat = params.get('kategori') as ProductCategory | null
-  const cari = params.get('q') ?? ''
+  const kat = params?.get('kategori') as ProductCategory | null
+  const cari = params?.get('q') ?? ''
   const valid = kat && categories.includes(kat) ? kat : undefined
   const { data, loading, error, reload } = useAsync(() => catalogService.list({ kategori: valid, cari }), [valid, cari])
 
-  const set = (k: string, v: string) => { const n = new URLSearchParams(params); v ? n.set(k, v) : n.delete(k); router.replace(`${pathname}${n.size ? '?' + n.toString() : ''}`, { scroll: false }) }
+  const set = (k: string, v: string) => { const n = new URLSearchParams(params ?? undefined); v ? n.set(k, v) : n.delete(k); router.replace(`${pathname ?? ''}${n.size ? '?' + n.toString() : ''}`, { scroll: false }) }
   const tab = (on: boolean) => `shrink-0 py-3 text-xs font-bold uppercase tracking-[0.14em] border-b-2 transition-colors ${on ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`
 
   return (

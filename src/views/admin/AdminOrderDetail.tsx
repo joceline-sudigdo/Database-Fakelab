@@ -18,7 +18,7 @@ import { inputCls, manualTransitions, statusLabel } from '@/utils/labels'
 import type { OrderStatus } from '@/types'
 
 export default function AdminOrderDetail() {
-  const { kode = '' } = useParams<{ kode: string }>()
+  const { kode = '' } = useParams<{ kode: string }>() ?? {}
   const o = useAsync(() => orderService.get(kode), [kode])
   const lk = useLookups()
   const { flash, node } = useFlash()

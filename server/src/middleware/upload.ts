@@ -4,7 +4,9 @@ import crypto from 'node:crypto'
 import multer from 'multer'
 import { AppError } from '../lib/errors'
 
-const UPLOAD_DIR = path.resolve(__dirname, '../../uploads')
+export const UPLOAD_DIR = process.env.VERCEL
+  ? path.join('/tmp', 'fakelab-uploads')
+  : path.resolve(__dirname, '../../uploads')
 fs.mkdirSync(UPLOAD_DIR, { recursive: true })
 
 const ALLOWED_MIMES = ['image/jpeg', 'image/png', 'application/pdf']

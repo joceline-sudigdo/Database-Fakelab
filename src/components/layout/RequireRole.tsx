@@ -10,7 +10,7 @@ export default function RequireRole({ allow, children }: { allow: Role[]; childr
   const user = useAuthStore((s) => s.user)
   const ready = useStoresHydrated()
   const router = useRouter()
-  const path = usePathname()
+  const path = usePathname() ?? ''
   const ok = !!user && allow.includes(user.role)
 
   useEffect(() => {

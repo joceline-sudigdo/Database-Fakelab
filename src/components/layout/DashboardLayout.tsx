@@ -35,7 +35,7 @@ const ownerNav: Nav = [
 const initials = (nama?: string) => (nama ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
-  const pathname = usePathname()
+  const pathname = usePathname() ?? ''
   return pathname.startsWith('/customer') ? <CustomerShell>{children}</CustomerShell> : <AdminShell>{children}</AdminShell>
 }
 
@@ -48,7 +48,7 @@ function useLogout() {
 /** Panel admin & owner: sidebar hitam, latar krem, topbar breadcrumb (lihat .admin-ui di globals.css). */
 function AdminShell({ children }: { children: ReactNode }) {
   const user = useAuthStore((s) => s.user)
-  const pathname = usePathname()
+  const pathname = usePathname() ?? ''
   const out = useLogout()
   const owner = user?.role === 'owner'
   const groups: { title: string; items: Nav }[] = [

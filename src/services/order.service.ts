@@ -1,71 +1,249 @@
-import { ApiError, mockRequest } from './api'
-import { db } from '@/mock/db'
-import { manualTransitions, statusLabel } from '@/utils/labels'
-import type { Address, CartItem, Order, OrderMode, OrderStatus, User } from '@/types'
+import { apiFetch, ApiError } from './api'
+import type {
+  Address,
+  CartItem,
+  Invoice,
+  Order,
+  OrderMode,
+  OrderStatus,
+  PaymentStage,
+  PaymentTerm,
+  PrintArea,
+  PrintSize,
+  SizeKey,
+  User,
+  ViewSide,
+} from '@/types'
 
-import { issueInvoice, mutateOrder, pushStatus, sweepExpired } from './orderCore'
-export { mutateOrder, pushStatus }
+export interface ApiOrderRaw {
+  id: number
+  kode: string
+  user_id: number
+  mode: OrderMode
+  status: OrderStatus
+  catatan: string | null
+  estimasi_total: number
+  harga_final: number | null
+  catatan_nego: string | null
+  penerima_nama: string
+  penerima_telepon: string
+  alamat: string
+  kota: string
+  kode_pos: string
+  created_at: string
+  users?: { id: number; nama: string; email: string }
+  order_items?: Array<{
+    id: number
+    product_id: number
+    fabric_id: number
+    technique_id: number
+    print_size_kode: PrintSize
+    print_area: PrintArea
+    side: ViewSide
+    warna_kain: string
+    artwork_url: string | null
+    artwork_transform: { x: number; y: number; scale: number }
+    unit_price: number
+    quantity: number
+    discount_percent: number
+    film_fee: number
+    subtotal: number
+    sizes?: Partial<Record<SizeKey, number>>
+  }>
+  order_status_history?: Array<{ status: OrderStatus; waktu: string; catatan: string | null }>
+  invoices?: Array<{
+    id: number
+    no: string
+    tahap: 'penuh' | 'dp' | 'pelunasan'
+    nominal_dasar: number
+    kode_unik: number
+    nominal_tagihan: number | null
+    status: 'terbuka' | 'lunas' | 'kedaluwarsa' | 'batal'
+    jatuh_tempo: string
+    diperpanjang: number
+    lunas_pada: string | null
+    dibuat_pada: string
+  }>
+}
 
-const newKode = () => {
-  const d = new Date(); const p = (n: number) => String(n).padStart(2, '0')
-  return `FL-${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(d.getDate())}-${Math.floor(1000 + Math.random() * 9000)}`
+const mapStage = (t: 'penuh' | 'dp' | 'pelunasan'): PaymentStage => (t === 'penuh' ? 'lunas' : t)
+
+export function mapApiOrder(raw: ApiOrderRaw): Order {
+  const invoices = raw.invoices ?? []
+  const activeInv = invoices.find((i) => i.status === 'terbuka') ?? invoices[0]
+  const hasDp = invoices.some((i) => i.tahap === 'dp' || i.tahap === 'pelunasan')
+  const termin: PaymentTerm = hasDp ? 'dp' : 'lunas'
+
+  const tagihan: Invoice | undefined = activeInv
+    ? {
+        no: activeInv.no,
+        termin,
+        tahap: mapStage(activeInv.tahap),
+        nominalDasar: activeInv.nominal_dasar,
+        kodeUnik: activeInv.kode_unik,
+        dibuat: activeInv.dibuat_pada,
+        jatuhTempo: activeInv.jatuh_tempo,
+        diperpanjang: activeInv.diperpanjang,
+      }
+    : undefined
+
+  const firstPaid = invoices.find((i) => i.status === 'lunas' && (i.tahap === 'penuh' || i.tahap === 'dp'))
+  const totalPaidBase = invoices.filter((i) => i.status === 'lunas').reduce((s, i) => s + i.nominal_dasar, 0)
+  const targetTotal = raw.harga_final ?? raw.estimasi_total
+  const fullyPaid = totalPaidBase >= targetTotal && !invoices.some((i) => i.status === 'terbuka')
+  const latestPaidAt = invoices
+    .filter((i) => i.status === 'lunas' && i.lunas_pada)
+    .map((i) => i.lunas_pada!)
+    .sort()
+    .pop()
+
+  const items: CartItem[] = (raw.order_items ?? []).map((it) => {
+    const sizes: Record<SizeKey, number> = {
+      S: it.sizes?.S ?? 0,
+      M: it.sizes?.M ?? 0,
+      L: it.sizes?.L ?? 0,
+      XL: it.sizes?.XL ?? 0,
+      '2XL': it.sizes?.['2XL'] ?? 0,
+      '3XL': it.sizes?.['3XL'] ?? 0,
+      ALL: it.sizes?.ALL ?? 0,
+    }
+    const gross = it.unit_price * it.quantity
+    return {
+      id: String(it.id),
+      config: {
+        productId: String(it.product_id),
+        side: it.side,
+        techniqueId: String(it.technique_id),
+        printSize: it.print_size_kode,
+        printArea: it.print_area,
+        fabricId: String(it.fabric_id),
+        fabricColor: it.warna_kain,
+        sizes,
+        artwork: it.artwork_url
+          ? { fileName: it.artwork_url.split('/').pop() ?? 'artwork', mime: 'image/png', previewUrl: it.artwork_url, renderable: true }
+          : undefined,
+        artworkTransform: it.artwork_transform ?? { x: 0, y: 0, scale: 1 },
+      },
+      estimate: {
+        unitPrice: it.unit_price,
+        quantity: it.quantity,
+        grossSubtotal: gross,
+        discountPercent: Number(it.discount_percent ?? 0),
+        vendorPabrik: false,
+        filmFee: it.film_fee,
+        estimatedTotal: it.subtotal,
+        belowMinimum: false,
+      },
+    }
+  })
+
+  return {
+    kode: raw.kode,
+    userId: String(raw.user_id),
+    customerNama: raw.users?.nama ?? '-',
+    tanggal: raw.created_at,
+    mode: raw.mode,
+    status: raw.status,
+    items,
+    alamat: {
+      nama: raw.penerima_nama,
+      telepon: raw.penerima_telepon,
+      alamat: raw.alamat,
+      kota: raw.kota,
+      kodePos: raw.kode_pos,
+    },
+    catatan: raw.catatan ?? '',
+    estimasiTotal: raw.estimasi_total,
+    hargaFinal: raw.harga_final,
+    catatanNego: raw.catatan_nego ?? '',
+    tagihan,
+    diverifikasiPada: firstPaid?.lunas_pada ?? undefined,
+    lunasPada: fullyPaid ? latestPaidAt : undefined,
+    riwayat: (raw.order_status_history ?? []).map((h) => ({
+      status: h.status,
+      waktu: h.waktu,
+      catatan: h.catatan ?? undefined,
+    })),
+  }
 }
 
 export const orderService = {
-  list: (f?: { userId?: string }) => mockRequest<Order[]>(() => (sweepExpired(),
-    db.orders.get()).filter((o) => !f?.userId || o.userId === f.userId).sort((a, b) => b.tanggal.localeCompare(a.tanggal))),
-  get: (kode: string) => mockRequest<Order | undefined>(() => { sweepExpired(); return db.orders.get().find((o) => o.kode === kode) }),
+  list: async (f?: { userId?: string }): Promise<Order[]> => {
+    const path = f?.userId ? '/orders/mine' : '/admin/orders'
+    const rows = await apiFetch<ApiOrderRaw[]>(path)
+    return rows.map(mapApiOrder)
+  },
 
-  create: (i: { user: User; items: CartItem[]; mode: OrderMode; alamat: Address; catatan: string }) => mockRequest<Order>(() => {
+  get: async (kode: string): Promise<Order | undefined> => {
+    try {
+      const row = await apiFetch<ApiOrderRaw>(`/orders/${encodeURIComponent(kode)}`)
+      return mapApiOrder(row)
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return undefined
+      throw e
+    }
+  },
+
+  create: async (i: { user: User; items: CartItem[]; mode: OrderMode; alamat: Address; catatan: string }): Promise<Order> => {
     if (!i.items.length) throw new ApiError('Keranjang kosong.')
-    if (i.items.some((x) => x.estimate.belowMinimum)) throw new ApiError('Ada item di bawah minimal order.')
-    // Harga tidak pernah diterima dari pelanggan: dihitung dari estimasi item. Backend kelak yang menentukan.
-    const est = Math.round(i.items.reduce((s, x) => s + x.estimate.estimatedTotal, 0))
-    if (i.mode === 'langsung_bayar' && i.items.some((x) => x.estimate.vendorPabrik)) throw new ApiError('Pesanan Vendor Pabrik harus melalui negosiasi.')
-    const direct = i.mode === 'langsung_bayar'
-    const now = new Date().toISOString()
-    const o: Order = {
-      kode: newKode(), userId: i.user.id, customerNama: i.user.nama, tanggal: now, mode: i.mode,
-      status: direct ? 'menunggu_pembayaran' : 'pending', items: i.items, alamat: i.alamat, catatan: i.catatan,
-      estimasiTotal: est, hargaFinal: direct ? est : null, catatanNego: '',
-      riwayat: [{ status: direct ? 'menunggu_pembayaran' : 'pending', waktu: now }],
+    const payload = {
+      mode: i.mode,
+      catatan: i.catatan || undefined,
+      penerima_nama: i.alamat.nama,
+      penerima_telepon: i.alamat.telepon,
+      alamat: i.alamat.alamat,
+      kota: i.alamat.kota,
+      kode_pos: i.alamat.kodePos,
+      items: i.items.map((x) => ({
+        product_id: Number(x.config.productId),
+        fabric_id: Number(x.config.fabricId),
+        technique_id: Number(x.config.techniqueId),
+        print_size_kode: x.config.printSize,
+        print_area: x.config.printArea,
+        side: x.config.side,
+        warna_kain: x.config.fabricColor,
+        artwork_url: null,
+        artwork_transform: x.config.artworkTransform,
+        sizes: x.config.sizes,
+      })),
     }
-    if (direct) issueInvoice(o)
-    db.orders.set([o, ...db.orders.get()]); return o
-  }),
+    const created = await apiFetch<ApiOrderRaw>('/orders', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+    return mapApiOrder(created)
+  },
 
-  /** Hanya untuk admin/owner. Juga dipakai untuk menutup klarifikasi pada pesanan nego. */
-  setFinalPrice: (kode: string, harga: number, catatan: string) => mockRequest<Order>(() => mutateOrder(kode, (o) => {
-    if (o.mode !== 'mau_nawar') throw new ApiError('Harga final hanya diatur untuk pesanan negosiasi.')
-    if (!['pending', 'perlu_klarifikasi', 'menunggu_pembayaran'].includes(o.status)) throw new ApiError('Harga tidak dapat diubah pada status ini.')
-    if (!Number.isInteger(harga) || harga <= 0) throw new ApiError('Harga final harus bilangan bulat positif.')
-    o.hargaFinal = harga; o.catatanNego = catatan
-    pushStatus(o, 'menunggu_pembayaran', 'Harga final ditetapkan admin')
-    issueInvoice(o)
-  })),
-  saveNote: (kode: string, catatan: string) => mockRequest<Order>(() => mutateOrder(kode, (o) => { o.catatanNego = catatan })),
+  setFinalPrice: async (kode: string, harga: number, catatan: string): Promise<Order> => {
+    const updated = await apiFetch<ApiOrderRaw>(`/admin/orders/${encodeURIComponent(kode)}/final-price`, {
+      method: 'PATCH',
+      body: JSON.stringify({ harga_final: harga, catatan_nego: catatan || undefined }),
+    })
+    return mapApiOrder(updated)
+  },
 
-  /** Perubahan status manual oleh admin, mengikuti `manualTransitions`. */
-  updateStatus: (kode: string, status: OrderStatus, catatan?: string) => mockRequest<Order>(() => mutateOrder(kode, (o) => {
-    if (o.status === status) throw new ApiError('Status sudah sama.')
-    if (!manualTransitions[o.status].includes(status)) throw new ApiError(`Tidak bisa mengubah dari "${statusLabel[o.status]}" ke "${statusLabel[status]}".`)
-    if (status === 'diproses' && !o.diverifikasiPada) throw new ApiError('Pembayaran belum diverifikasi.')
-    if (['dikirim', 'selesai'].includes(status) && !o.lunasPada) throw new ApiError('Tagihan belum lunas. Pelunasan harus diverifikasi sebelum pesanan dikirim.')
-    if (status === 'perlu_klarifikasi' && !catatan?.trim()) throw new ApiError('Tulis apa yang perlu diklarifikasi pelanggan.')
-    if (status === 'perlu_klarifikasi') o.catatanNego = catatan!.trim()
-    if (status === 'dibatalkan') {
-      // Bukti yang masih antre ikut ditutup supaya tidak tertinggal di antrean verifikasi.
-      const pays = db.payments.get(); let n = 0
-      pays.forEach((p) => { if (p.orderKode === kode && p.status === 'menunggu') { p.status = 'ditolak'; p.alasan = 'Pesanan dibatalkan'; p.diprosesPada = new Date().toISOString(); n++ } })
-      if (n) db.payments.set(pays)
+  saveNote: async (kode: string, catatan: string): Promise<Order> => {
+    const current = await orderService.get(kode)
+    if (!current) throw new ApiError('Pesanan tidak ditemukan.', 404)
+    if (current.mode === 'mau_nawar' && current.hargaFinal) {
+      return orderService.setFinalPrice(kode, current.hargaFinal, catatan)
     }
-    pushStatus(o, status, catatan?.trim() || undefined)
-  })),
+    return current
+  },
 
-  /** Admin menutup klarifikasi pada pesanan Langsung Bayar: kembali menunggu pembayaran. */
-  resolveClarification: (kode: string, catatan?: string) => mockRequest<Order>(() => mutateOrder(kode, (o) => {
-    if (o.status !== 'perlu_klarifikasi') throw new ApiError('Pesanan tidak sedang menunggu klarifikasi.')
-    if (o.mode === 'mau_nawar' && o.hargaFinal === null) pushStatus(o, 'pending', catatan || 'Klarifikasi selesai')
-    else { pushStatus(o, 'menunggu_pembayaran', catatan || 'Klarifikasi selesai'); issueInvoice(o) }
-  })),
+  updateStatus: async (kode: string, status: OrderStatus, catatan?: string): Promise<Order> => {
+    const updated = await apiFetch<ApiOrderRaw>(`/admin/orders/${encodeURIComponent(kode)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, catatan: catatan?.trim() || undefined }),
+    })
+    return mapApiOrder(updated)
+  },
+
+  resolveClarification: async (kode: string, catatan?: string): Promise<Order> => {
+    const current = await orderService.get(kode)
+    if (!current) throw new ApiError('Pesanan tidak ditemukan.', 404)
+    const nextStatus: OrderStatus =
+      current.mode === 'mau_nawar' && current.hargaFinal === null ? 'pending' : 'menunggu_pembayaran'
+    return orderService.updateStatus(kode, nextStatus, catatan || 'Klarifikasi selesai')
+  },
 }
