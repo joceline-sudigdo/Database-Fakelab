@@ -49,6 +49,13 @@ export async function getStoreSettingsMap() {
     biaya_film: Number(map.get('biaya_film') ?? 150000),
     gratis_film_min_qty: Number(map.get('gratis_film_min_qty') ?? 24),
     minimal_order: Number(map.get('minimal_order') ?? 12),
+    batas_bayar_jam: Number(map.get('batas_bayar_jam') ?? 24),
+    dp_persen: Number(map.get('dp_persen') ?? 50),
+    minimal_dp: Number(map.get('minimal_dp') ?? 1000000),
+    pelunasan_hari: Number(map.get('pelunasan_hari') ?? 7),
+    kode_unik_maks: Number(map.get('kode_unik_maks') ?? 499),
+    maks_perpanjang: Number(map.get('maks_perpanjang') ?? 3),
+    mode_cek_stok: map.get('mode_cek_stok') ?? 'peringatan',
   }
 }
 

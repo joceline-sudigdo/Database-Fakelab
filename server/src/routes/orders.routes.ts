@@ -110,4 +110,152 @@ router.post('/:kode/payment-proof', requireAuth, paymentUpload.single('file'), a
   }
 })
 
+// ---- Pembayaran Pelanggan & QRIS Dinamis ----
+router.get('/:kode/payment-summary', requireAuth, async (req, res, next) => {
+  try {
+    const order = await prisma.orders.findUnique({
+      where: { kode: String(req.params.kode) },
+      include: {
+        invoices: {
+          include: {
+            payments: {
+              include: { payment_accounts: true },
+              orderBy: { diajukan_pada: 'desc' },
+            },
+          },
+          orderBy: { dibuat_pada: 'desc' },
+        },
+        refunds: { orderBy: { waktu: 'desc' } },
+      },
+    })
+    if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.')
+    if (req.user!.role === 'customer' && order.user_id !== req.user!.id) {
+      throw new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki izin melihat pembayaran pesanan ini.')
+    }
+
+    const [summaryRows, accounts] = await Promise.all([
+      prisma.$queryRaw<
+        Array<{
+          order_id: number
+          kode: string
+          total: number
+          total_diterima: bigint
+          total_refund: bigint
+          sisa: bigint
+          status_bayar: string
+        }>
+      >`SELECT order_id, kode, total, total_diterima, total_refund, sisa, status_bayar FROM v_order_payment WHERE order_id = ${order.id}`,
+      prisma.payment_accounts.findMany({
+        where: { aktif: true },
+        orderBy: [{ urutan: 'asc' }, { id: 'asc' }],
+      }),
+    ])
+
+    const summary = summaryRows[0]
+    res.json({
+      data: {
+        summary: summary
+          ? {
+              order_id: summary.order_id,
+              kode: summary.kode,
+              total: Number(summary.total),
+              total_diterima: Number(summary.total_diterima),
+              total_refund: Number(summary.total_refund),
+              sisa: Number(summary.sisa),
+              status_bayar: summary.status_bayar,
+            }
+          : null,
+        invoices: order.invoices,
+        refunds: order.refunds,
+        accounts: accounts.map((a) => ({
+          id: a.id,
+          metode: a.metode,
+          nama: a.nama,
+          nomor: a.nomor,
+          atas_nama: a.atas_nama,
+          gambar_url: a.gambar_url,
+          has_dynamic_qris: Boolean(a.qris_payload),
+          urutan: a.urutan,
+        })),
+      },
+    })
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.patch('/:kode/payment-term', requireAuth, async (req, res, next) => {
+  try {
+    const body = z.object({ termin: z.enum(['penuh', 'dp']) }).parse(req.body)
+    const order = await prisma.orders.findUnique({ where: { kode: String(req.params.kode) } })
+    if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.')
+    if (req.user!.role === 'customer' && order.user_id !== req.user!.id) {
+      throw new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki izin mengubah termin pesanan ini.')
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.user_id', ${String(req.user!.id)}, true)`
+      await tx.$executeRaw`SELECT fn_change_term(${order.id}::int, ${body.termin}::invoice_stage)`
+    })
+
+    const updated = await prisma.orders.findUnique({ where: { id: order.id }, include: orderInclude })
+    res.json({ data: formatOrderResponse(updated) })
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.get('/:kode/qris', requireAuth, async (req, res, next) => {
+  try {
+    const order = await prisma.orders.findUnique({ where: { kode: String(req.params.kode) } })
+    if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Pesanan tidak ditemukan.')
+    if (req.user!.role === 'customer' && order.user_id !== req.user!.id) {
+      throw new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki izin mengakses QRIS pesanan ini.')
+    }
+
+    const openInvoice = await prisma.invoices.findFirst({
+      where: { order_id: order.id, status: 'terbuka' },
+      orderBy: { dibuat_pada: 'desc' },
+    })
+    if (!openInvoice) {
+      throw new AppError(422, 'NO_OPEN_INVOICE', 'Tidak ada tagihan terbuka untuk pesanan ini.')
+    }
+
+    const rawAccountId = req.query.account_id ? Number(req.query.account_id) : undefined
+    const account = rawAccountId
+      ? await prisma.payment_accounts.findFirst({ where: { id: rawAccountId, aktif: true, metode: 'qris' } })
+      : await prisma.payment_accounts.findFirst({
+          where: { aktif: true, metode: 'qris' },
+          orderBy: [{ urutan: 'asc' }, { id: 'asc' }],
+        })
+    if (!account) {
+      throw new AppError(404, 'QRIS_ACCOUNT_NOT_FOUND', 'Kanal QRIS aktif tidak ditemukan.')
+    }
+
+    const rows = await prisma.$queryRaw<Array<{ qris: string | null }>>`
+      SELECT fn_invoice_qris(${openInvoice.id}::int, ${account.id}::int) AS qris
+    `
+    const payload = rows[0]?.qris ?? null
+
+    res.json({
+      data: {
+        invoice_id: openInvoice.id,
+        invoice_no: openInvoice.no,
+        tahap: openInvoice.tahap,
+        nominal_tagihan: openInvoice.nominal_tagihan ?? openInvoice.nominal_dasar - openInvoice.kode_unik,
+        jatuh_tempo: openInvoice.jatuh_tempo,
+        account: {
+          id: account.id,
+          nama: account.nama,
+          gambar_url: account.gambar_url,
+        },
+        qris_payload: payload,
+        is_dynamic: Boolean(payload),
+      },
+    })
+  } catch (err) {
+    next(err)
+  }
+})
+
 export default router

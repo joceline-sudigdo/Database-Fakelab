@@ -6,6 +6,8 @@ import authRoutes from './routes/auth.routes'
 import catalogRoutes from './routes/catalog.routes'
 import ordersRoutes from './routes/orders.routes'
 import adminRoutes from './routes/admin.routes'
+import paymentsRoutes from './routes/payments.routes'
+import stockRoutes from './routes/stock.routes'
 import ownerRoutes from './routes/owner.routes'
 import { swaggerSpec } from './swagger'
 import { errorHandler } from './middleware/errorHandler'
@@ -29,6 +31,8 @@ export function createApp() {
   app.use('/api', catalogRoutes)
   app.use('/api/orders', ordersRoutes)
   app.use('/api/admin', adminRoutes)
+  app.use('/api/admin', paymentsRoutes)
+  app.use('/api/admin', stockRoutes)
   app.use('/api/owner', ownerRoutes)
 
   app.use((_req, res) => {
