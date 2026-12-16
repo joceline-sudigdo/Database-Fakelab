@@ -7,11 +7,11 @@ import Field from '@/components/common/Field'
 import StatusBadge from '@/components/common/StatusBadge'
 import ItemSummary from '@/components/dashboard/ItemSummary'
 import OrderTimeline from '@/components/dashboard/OrderTimeline'
+import AdminOrderPayments from '@/components/payment/AdminOrderPayments'
 import { useAsync } from '@/hooks/useAsync'
 import { useFlash } from '@/hooks/useFlash'
 import { useLookups } from '@/hooks/useLookups'
 import { orderService } from '@/services/order.service'
-import { paymentService } from '@/services/payment.service'
 import { formatRupiah, formatTanggalJam } from '@/utils/format'
 import { inputCls, manualTransitions, statusLabel } from '@/utils/labels'
 import type { OrderStatus } from '@/types'
@@ -23,7 +23,6 @@ export default function AdminOrderDetail() {
   const { flash, node } = useFlash()
   const [harga, setHarga] = useState('')
   const [catatan, setCatatan] = useState<string | null>(null)
-  const [alasan, setAlasan] = useState('')
   const [status, setStatus] = useState<OrderStatus | ''>('')
   const [statusNote, setStatusNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -61,14 +60,7 @@ export default function AdminOrderDetail() {
                     <p className="mt-2 text-xs text-muted-foreground">Berkas artwork asli belum tersimpan di versi frontend-only ini; hanya nama file yang tercatat.</p></div>
                 ))}
               </AsyncState>
-              <section className="panel p-5 text-sm">
-                <h2 className="mb-2 text-lg font-bold">Bukti pembayaran</h2>
-                {!order.bukti ? <p className="text-muted-foreground">Belum ada bukti.</p> : (<>
-                  <p className="font-mono">{order.bukti.fileName} · {order.bukti.status}{order.bukti.alasan ? ` (${order.bukti.alasan})` : ''}</p>
-                  {order.bukti.dataUrl ? <img src={order.bukti.dataUrl} alt="Bukti pembayaran" className="mt-3 max-h-80 rounded border border-border" />
-                    : <p className="mt-2 text-muted-foreground">Pratinjau tidak tersedia (PDF atau file besar tidak disimpan di mock).</p>}
-                </>)}
-              </section>
+              <AdminOrderPayments order={order} onChange={o.reload} />
             </div>
 
             <div className="space-y-4">
@@ -81,13 +73,6 @@ export default function AdminOrderDetail() {
                 <Field label="Catatan negosiasi"><textarea rows={3} className={inputCls} value={note} onChange={(e) => setCatatan(e.target.value)} /></Field>
                 <button className="btn btn-outline w-full" disabled={busy} onClick={() => run(() => orderService.saveNote(kode, note), 'Catatan disimpan.')}>Simpan catatan</button>
 
-                {order.status === 'menunggu_verifikasi' && (
-                  <div className="space-y-2 border-t border-border pt-3">
-                    <button className="btn btn-primary w-full" disabled={busy} onClick={() => run(() => paymentService.verify(kode), 'Pembayaran diverifikasi. Pesanan diproses.')}>Verifikasi pembayaran</button>
-                    <input className={inputCls} placeholder="Alasan penolakan" value={alasan} onChange={(e) => setAlasan(e.target.value)} aria-label="Alasan penolakan" />
-                    <button className="btn btn-outline w-full hover:border-destructive hover:text-destructive" disabled={busy || !alasan.trim()} onClick={() => run(() => paymentService.reject(kode, alasan), 'Bukti ditolak. Pelanggan diminta mengunggah ulang.')}>Tolak bukti</button>
-                  </div>
-                )}
                 {order.status === 'perlu_klarifikasi' && (
                   <div className="space-y-2 border-t border-border pt-3">
                     <p className="text-muted-foreground">Menunggu klarifikasi pelanggan: <span className="text-foreground">{order.catatanNego || '-'}</span></p>

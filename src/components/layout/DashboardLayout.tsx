@@ -14,7 +14,7 @@ const customerNav: Nav = [
   { to: '/customer/history', label: 'Riwayat' }, { to: '/customer/profile', label: 'Profil' },
 ]
 const adminNav: Nav = [
-  { to: '/admin/dashboard', label: 'Dashboard' }, { to: '/admin/orders', label: 'Pesanan Masuk' }, { to: '/admin/history', label: 'Riwayat Pesanan' },
+  { to: '/admin/dashboard', label: 'Dashboard' }, { to: '/admin/orders', label: 'Pesanan Masuk' }, { to: '/admin/pembayaran', label: 'Pembayaran' }, { to: '/admin/history', label: 'Riwayat Pesanan' },
   { to: '/admin/katalog', label: 'Katalog' }, { to: '/admin/barang', label: 'Barang' }, { to: '/admin/stok', label: 'Stok' },
   { to: '/admin/master', label: 'Master Opsi' }, { to: '/admin/portofolio', label: 'Portofolio' },
 ]
@@ -38,9 +38,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen">
-      <Ticker />
-      <div className="lg:grid lg:grid-cols-[16rem_1fr]">
-      <aside className="border-b-2 bg-card lg:min-h-[calc(100vh-1.75rem)] lg:border-b-0 lg:border-r-2">
+      <div className="print:hidden"><Ticker /></div>
+      <div className="lg:grid lg:grid-cols-[16rem_1fr] print:block">
+      <aside className="print:hidden border-b-2 bg-card lg:min-h-[calc(100vh-1.75rem)] lg:border-b-0 lg:border-r-2">
         <div className="p-4">
           <div className="flex items-center justify-between"><Logo sub={false} /><ThemeToggle /></div>
           <p className="mt-4 border border-border px-2 py-1.5 font-mono text-[10px] uppercase tracking-widest text-muted-foreground"><span className="text-primary">●</span> {user?.nama} · {user?.role}</p>
@@ -57,7 +57,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       </aside>
       <main className="min-w-0 p-5 lg:p-8">
         {children}
-        <button className="btn btn-outline mt-8 lg:hidden" onClick={out}><LogOut className="h-4 w-4" /> Keluar</button>
+        <button className="btn btn-outline mt-8 lg:hidden print:hidden" onClick={out}><LogOut className="h-4 w-4" /> Keluar</button>
       </main>
       </div>
     </div>

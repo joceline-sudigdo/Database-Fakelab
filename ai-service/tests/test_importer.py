@@ -65,3 +65,18 @@ def test_missing_required_column(tmp_path):
     bad.write_text("source,kategori,judul\nsimulasi,tshirt,x\n", encoding="utf-8")
     with pytest.raises(ValueError, match="external_ref"):
         import_csv(bad, SAMPLE / "market_reviews.csv")
+
+
+def test_rating_avg_accepts_comma_decimal():
+    import pandas as pd
+    from pipeline.importer import load_products
+
+    df = pd.DataFrame([{
+        "source": "tokopedia", "kategori": "tumbler", "sub_jenis": "tutup_flip",
+        "external_ref": "tp-tb-0001", "judul": "Tumbler 500ml", "harga": "Rp89.000",
+        "terjual_total": "1rb+", "rating_avg": "4,8", "jumlah_ulasan": "120",
+    }])
+    errors: list[str] = []
+    out = load_products(df, errors)
+    assert errors == []
+    assert out.iloc[0]["rating_avg"] == 4.8

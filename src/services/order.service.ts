@@ -3,14 +3,8 @@ import { db } from '@/mock/db'
 import { manualTransitions, statusLabel } from '@/utils/labels'
 import type { Address, CartItem, Order, OrderMode, OrderStatus, User } from '@/types'
 
-export function mutateOrder(kode: string, fn: (o: Order) => void): Order {
-  const l = db.orders.get(); const o = l.find((x) => x.kode === kode)
-  if (!o) throw new ApiError('Pesanan tidak ditemukan.', 404)
-  fn(o); db.orders.set(l); return o
-}
-export const pushStatus = (o: Order, status: OrderStatus, catatan?: string) => {
-  o.status = status; o.riwayat.push({ status, waktu: new Date().toISOString(), catatan })
-}
+import { issueInvoice, mutateOrder, pushStatus, sweepExpired } from './orderCore'
+export { mutateOrder, pushStatus }
 
 const newKode = () => {
   const d = new Date(); const p = (n: number) => String(n).padStart(2, '0')
@@ -18,9 +12,9 @@ const newKode = () => {
 }
 
 export const orderService = {
-  list: (f?: { userId?: string }) => mockRequest<Order[]>(() =>
-    db.orders.get().filter((o) => !f?.userId || o.userId === f.userId).sort((a, b) => b.tanggal.localeCompare(a.tanggal))),
-  get: (kode: string) => mockRequest<Order | undefined>(() => db.orders.get().find((o) => o.kode === kode)),
+  list: (f?: { userId?: string }) => mockRequest<Order[]>(() => (sweepExpired(),
+    db.orders.get()).filter((o) => !f?.userId || o.userId === f.userId).sort((a, b) => b.tanggal.localeCompare(a.tanggal))),
+  get: (kode: string) => mockRequest<Order | undefined>(() => { sweepExpired(); return db.orders.get().find((o) => o.kode === kode) }),
 
   create: (i: { user: User; items: CartItem[]; mode: OrderMode; alamat: Address; catatan: string }) => mockRequest<Order>(() => {
     if (!i.items.length) throw new ApiError('Keranjang kosong.')
@@ -36,6 +30,7 @@ export const orderService = {
       estimasiTotal: est, hargaFinal: direct ? est : null, catatanNego: '',
       riwayat: [{ status: direct ? 'menunggu_pembayaran' : 'pending', waktu: now }],
     }
+    if (direct) issueInvoice(o)
     db.orders.set([o, ...db.orders.get()]); return o
   }),
 
@@ -46,6 +41,7 @@ export const orderService = {
     if (!Number.isInteger(harga) || harga <= 0) throw new ApiError('Harga final harus bilangan bulat positif.')
     o.hargaFinal = harga; o.catatanNego = catatan
     pushStatus(o, 'menunggu_pembayaran', 'Harga final ditetapkan admin')
+    issueInvoice(o)
   })),
   saveNote: (kode: string, catatan: string) => mockRequest<Order>(() => mutateOrder(kode, (o) => { o.catatanNego = catatan })),
 
@@ -53,9 +49,16 @@ export const orderService = {
   updateStatus: (kode: string, status: OrderStatus, catatan?: string) => mockRequest<Order>(() => mutateOrder(kode, (o) => {
     if (o.status === status) throw new ApiError('Status sudah sama.')
     if (!manualTransitions[o.status].includes(status)) throw new ApiError(`Tidak bisa mengubah dari "${statusLabel[o.status]}" ke "${statusLabel[status]}".`)
-    if (['diproses', 'dikirim', 'selesai'].includes(status) && !o.diverifikasiPada) throw new ApiError('Pembayaran belum diverifikasi.')
+    if (status === 'diproses' && !o.diverifikasiPada) throw new ApiError('Pembayaran belum diverifikasi.')
+    if (['dikirim', 'selesai'].includes(status) && !o.lunasPada) throw new ApiError('Tagihan belum lunas. Pelunasan harus diverifikasi sebelum pesanan dikirim.')
     if (status === 'perlu_klarifikasi' && !catatan?.trim()) throw new ApiError('Tulis apa yang perlu diklarifikasi pelanggan.')
     if (status === 'perlu_klarifikasi') o.catatanNego = catatan!.trim()
+    if (status === 'dibatalkan') {
+      // Bukti yang masih antre ikut ditutup supaya tidak tertinggal di antrean verifikasi.
+      const pays = db.payments.get(); let n = 0
+      pays.forEach((p) => { if (p.orderKode === kode && p.status === 'menunggu') { p.status = 'ditolak'; p.alasan = 'Pesanan dibatalkan'; p.diprosesPada = new Date().toISOString(); n++ } })
+      if (n) db.payments.set(pays)
+    }
     pushStatus(o, status, catatan?.trim() || undefined)
   })),
 
@@ -63,6 +66,6 @@ export const orderService = {
   resolveClarification: (kode: string, catatan?: string) => mockRequest<Order>(() => mutateOrder(kode, (o) => {
     if (o.status !== 'perlu_klarifikasi') throw new ApiError('Pesanan tidak sedang menunggu klarifikasi.')
     if (o.mode === 'mau_nawar' && o.hargaFinal === null) pushStatus(o, 'pending', catatan || 'Klarifikasi selesai')
-    else pushStatus(o, 'menunggu_pembayaran', catatan || 'Klarifikasi selesai')
+    else { pushStatus(o, 'menunggu_pembayaran', catatan || 'Klarifikasi selesai'); issueInvoice(o) }
   })),
 }

@@ -128,7 +128,11 @@ def load_products(df: pd.DataFrame, errors: list[str]) -> pd.DataFrame:
         else [False] * len(df)
     )
     df["terjual_perkiraan"] = [s[1] or g for s, g in zip(sold, given)]
-    df["rating_avg"] = pd.to_numeric(df["rating_avg"], errors="coerce")
+    # "4,8" (desimal koma dari Sheets berlokal Indonesia) diterima sama seperti "4.8"
+    df["rating_avg"] = pd.to_numeric(
+        df["rating_avg"].astype(str).str.strip().str.replace(",", ".", regex=False),
+        errors="coerce",
+    )
     df["jumlah_ulasan"] = df["jumlah_ulasan"].map(parse_int).fillna(0).astype(int)
 
     keep = []
