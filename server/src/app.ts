@@ -1,4 +1,3 @@
-import path from 'node:path'
 import express from 'express'
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
@@ -12,15 +11,16 @@ import { adminPaymentRouter, customerPaymentRouter, ownerPaymentRouter } from '.
 import { adminStockRouter, ownerStockRouter } from './routes/stock.routes'
 import { swaggerSpec } from './swagger'
 import { errorHandler } from './middleware/errorHandler'
+import { UPLOAD_DIR } from './middleware/upload'
 
 export function createApp() {
   const app = express()
 
-  const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:3000'
+  const corsOrigin = process.env.CORS_ORIGIN || (process.env.VERCEL ? true : 'http://localhost:3000')
   app.use(cors({ origin: corsOrigin, credentials: true }))
   app.use(express.json({ limit: '5mb' }))
   app.use(cookieParser())
-  app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')))
+  app.use('/uploads', express.static(UPLOAD_DIR))
 
   app.get('/api/health', (_req, res) => {
     res.json({ data: { status: 'ok', service: 'fakelab-server' } })

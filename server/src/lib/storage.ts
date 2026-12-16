@@ -27,9 +27,29 @@ function storage() {
   return client
 }
 
+const ensuredBuckets = new Set<string>()
+
+async function ensureBucket(bucket: string) {
+  if (ensuredBuckets.has(bucket)) return
+  const s = storage()
+  const { error } = await s.createBucket(bucket, {
+    public: bucket === QRIS_BUCKET,
+    fileSizeLimit: PROOF_MAX_BYTES,
+  })
+  // Abaikan error "already exists" (409 / duplicate); tandai bucket siap dipakai.
+  if (error && !/already exists|duplicate/i.test(error.message ?? '')) {
+    console.warn(`ensureBucket(${bucket}) warning:`, error.message)
+  }
+  ensuredBuckets.add(bucket)
+}
+
 export async function createUploadUrl(bucket: string, path: string) {
+  await ensureBucket(bucket)
   const { data, error } = await storage().from(bucket).createSignedUploadUrl(path)
-  if (error || !data) throw new AppError(502, 'STORAGE_GAGAL', 'Gagal membuat URL unggah.')
+  if (error || !data) {
+    console.error(`createUploadUrl(${bucket}, ${path}) failed:`, error)
+    throw new AppError(502, 'STORAGE_GAGAL', `Gagal membuat URL unggah${error?.message ? `: ${error.message}` : '.'}`)
+  }
   return { path: data.path, signedUrl: data.signedUrl, token: data.token }
 }
 

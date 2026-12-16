@@ -10,7 +10,7 @@ import { categoryLabel } from '@/utils/labels'
 import { formatRupiah } from '@/utils/format'
 
 export default function ProductDetailPage() {
-  const { id = '' } = useParams<{ id: string }>()
+  const { id = '' } = useParams<{ id: string }>() ?? {}
   const { data: p, loading, error, reload } = useAsync(() => catalogService.get(id), [id])
   return (
     <section className="mx-auto max-w-5xl px-5 py-10">

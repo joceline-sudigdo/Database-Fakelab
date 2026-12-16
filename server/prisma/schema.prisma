@@ -1,10 +1,12 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("POSTGRES_PRISMA_URL")
+  directUrl = env("POSTGRES_URL_NON_POOLING")
 }
 
 model discount_tiers {
@@ -15,13 +17,15 @@ model discount_tiers {
 }
 
 model expenses {
-  id         Int      @id @default(autoincrement())
-  tanggal    DateTime @db.Date
-  deskripsi  String   @db.VarChar(255)
-  jumlah     Int
-  created_by Int?
-  created_at DateTime @default(now()) @db.Timestamptz(6)
-  users      users?   @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id                 Int                 @id @default(autoincrement())
+  tanggal            DateTime            @db.Date
+  deskripsi          String              @db.VarChar(255)
+  jumlah             Int
+  created_by         Int?
+  purchase_id        Int?                @unique
+  created_at         DateTime            @default(now()) @db.Timestamptz(6)
+  users              users?              @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  material_purchases material_purchases? @relation(fields: [purchase_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 model fabric_categories {
@@ -40,6 +44,7 @@ model fabrics {
   deskripsi         String?
   aktif             Boolean             @default(true)
   fabric_categories fabric_categories[]
+  materials         materials[]
   order_items       order_items[]
   portfolio_items   portfolio_items[]
 }
@@ -109,33 +114,19 @@ model orders {
   alamat               String
   kota                 String                 @db.VarChar(60)
   kode_pos             String                 @db.VarChar(10)
+  bahan_khusus         Boolean                @default(false)
   created_at           DateTime               @default(now()) @db.Timestamptz(6)
   updated_at           DateTime               @default(now()) @db.Timestamptz(6)
+  invoices             invoices[]
   order_items          order_items[]
   order_status_history order_status_history[]
   users                users                  @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  payment_proofs       payment_proofs[]
-  stock_logs           stock_logs[]
+  refunds              refunds[]
+  stock_movements      stock_movements[]
+  stock_reservations   stock_reservations[]
 
   @@index([status], map: "idx_orders_status")
   @@index([user_id], map: "idx_orders_user")
-}
-
-model payment_proofs {
-  id                                    Int          @id @default(autoincrement())
-  order_id                              Int
-  file_url                              String       @db.VarChar(255)
-  file_name                             String       @db.VarChar(150)
-  mime                                  String       @db.VarChar(50)
-  status                                proof_status @default(menunggu)
-  alasan                                String?
-  uploaded_at                           DateTime     @default(now()) @db.Timestamptz(6)
-  verified_by                           Int?
-  verified_at                           DateTime?    @db.Timestamptz(6)
-  orders                                orders       @relation(fields: [order_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  users_payment_proofs_verified_byTousers users?     @relation("payment_proofs_verified_byTousers", fields: [verified_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-
-  @@index([order_id], map: "idx_payment_order")
 }
 
 model portfolio_items {
@@ -154,11 +145,12 @@ model portfolio_items {
 }
 
 model print_sizes {
-  kode        String        @id @db.VarChar(10)
-  label       String        @db.VarChar(20)
-  dimensi     String        @db.VarChar(30)
-  tambahan    Int           @default(0)
-  order_items order_items[]
+  kode          String          @id @db.VarChar(10)
+  label         String          @db.VarChar(20)
+  dimensi       String          @db.VarChar(30)
+  tambahan      Int             @default(0)
+  order_items   order_items[]
+  technique_bom technique_bom[]
 }
 
 model print_techniques {
@@ -169,6 +161,7 @@ model print_techniques {
   aktif                Boolean                @default(true)
   order_items          order_items[]
   portfolio_items      portfolio_items[]
+  technique_bom        technique_bom[]
   technique_categories technique_categories[]
 }
 
@@ -192,26 +185,12 @@ model products {
   estimasi_produksi_hari Int                @default(14)
   gambar_url             String?            @db.VarChar(255)
   model_url              String?            @db.VarChar(255)
-  stok                   Int                @default(0)
-  stok_minimum           Int                @default(0)
   aktif                  Boolean            @default(true)
   created_at             DateTime           @default(now()) @db.Timestamptz(6)
+  materials              materials[]
   order_items            order_items[]
+  product_bom            product_bom[]
   product_categories     product_categories @relation(fields: [category_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  stock_logs             stock_logs[]
-}
-
-model stock_logs {
-  id         Int      @id @default(autoincrement())
-  product_id Int
-  delta      Int
-  catatan    String?  @db.VarChar(255)
-  order_id   Int?
-  user_id    Int?
-  waktu      DateTime @default(now()) @db.Timestamptz(6)
-  orders     orders?  @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  products   products @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  users      users?   @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 model store_settings {
@@ -230,19 +209,242 @@ model technique_categories {
 }
 
 model users {
-  id                                               Int                    @id @default(autoincrement())
-  nama                                             String                 @db.VarChar(100)
-  email                                            String                 @unique @db.VarChar(150)
-  telepon                                          String?                @db.VarChar(20)
-  password_hash                                    String                 @db.VarChar(255)
-  role                                             user_role              @default(customer)
-  aktif                                            Boolean                @default(true)
-  created_at                                       DateTime               @default(now()) @db.Timestamptz(6)
-  expenses                                         expenses[]
-  order_status_history                             order_status_history[]
-  orders                                           orders[]
-  payment_proofs_payment_proofs_verified_byTousers payment_proofs[]       @relation("payment_proofs_verified_byTousers")
-  stock_logs                                       stock_logs[]
+  id                   Int                    @id @default(autoincrement())
+  nama                 String                 @db.VarChar(100)
+  email                String                 @unique @db.VarChar(150)
+  telepon              String?                @db.VarChar(20)
+  password_hash        String                 @db.VarChar(255)
+  role                 user_role              @default(customer)
+  aktif                Boolean                @default(true)
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  expenses             expenses[]
+  material_purchases   material_purchases[]
+  order_status_history order_status_history[]
+  orders               orders[]
+  payments             payments[]
+  refunds              refunds[]
+  stock_movements      stock_movements[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model invoice_counters {
+  periode        String @id @db.Char(4)
+  nomor_terakhir Int    @default(0)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model invoices {
+  id              Int            @id @default(autoincrement())
+  no              String         @unique @db.VarChar(20)
+  order_id        Int
+  tahap           invoice_stage
+  nominal_dasar   Int
+  kode_unik       Int            @default(0)
+  nominal_tagihan Int?           @default(dbgenerated("(nominal_dasar - kode_unik)"))
+  status          invoice_status @default(terbuka)
+  jatuh_tempo     DateTime       @db.Timestamptz(6)
+  diperpanjang    Int            @default(0)
+  lunas_pada      DateTime?      @db.Timestamptz(6)
+  dibuat_pada     DateTime       @default(now()) @db.Timestamptz(6)
+  orders          orders         @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  payments        payments[]
+
+  @@index([status, jatuh_tempo], map: "idx_invoices_due")
+  @@index([order_id], map: "idx_invoices_order")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model material_components {
+  parent_id                                          Int
+  child_id                                           Int
+  qty                                                Decimal   @db.Decimal(12, 3)
+  materials_material_components_child_idTomaterials  materials @relation("material_components_child_idTomaterials", fields: [child_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  materials_material_components_parent_idTomaterials materials @relation("material_components_parent_idTomaterials", fields: [parent_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([parent_id, child_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model material_purchase_items {
+  id                 Int                @id @default(autoincrement())
+  purchase_id        Int
+  material_id        Int
+  qty                Decimal            @db.Decimal(12, 3)
+  harga_satuan       Int
+  subtotal           Int?               @default(dbgenerated("(round((qty * (harga_satuan)::numeric)))::integer"))
+  materials          materials          @relation(fields: [material_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  material_purchases material_purchases @relation(fields: [purchase_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model material_purchases {
+  id                      Int                       @id @default(autoincrement())
+  tanggal                 DateTime                  @default(dbgenerated("CURRENT_DATE")) @db.Date
+  pemasok                 String                    @db.VarChar(120)
+  catatan                 String?
+  total                   Int                       @default(0)
+  dibuat_oleh             Int?
+  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  expenses                expenses?
+  material_purchase_items material_purchase_items[]
+  users                   users?                    @relation(fields: [dibuat_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  stock_movements         stock_movements[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model materials {
+  id                                                           Int                       @id @default(autoincrement())
+  kode                                                         String                    @unique @db.VarChar(30)
+  nama                                                         String                    @db.VarChar(120)
+  kelompok                                                     material_group
+  satuan                                                       material_unit
+  product_id                                                   Int?
+  fabric_id                                                    Int?
+  warna                                                        String?                   @db.Char(7)
+  size                                                         size_key?
+  on_hand                                                      Decimal                   @default(0) @db.Decimal(12, 3)
+  reserved                                                     Decimal                   @default(0) @db.Decimal(12, 3)
+  stok_minimum                                                 Decimal                   @default(0) @db.Decimal(12, 3)
+  harga_beli_terakhir                                          Int                       @default(0)
+  aktif                                                        Boolean                   @default(true)
+  created_at                                                   DateTime                  @default(now()) @db.Timestamptz(6)
+  material_components_material_components_child_idTomaterials  material_components[]     @relation("material_components_child_idTomaterials")
+  material_components_material_components_parent_idTomaterials material_components[]     @relation("material_components_parent_idTomaterials")
+  material_purchase_items                                      material_purchase_items[]
+  fabrics                                                      fabrics?                  @relation(fields: [fabric_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  products                                                     products?                 @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  product_bom                                                  product_bom[]
+  stock_movements                                              stock_movements[]
+  stock_reservations                                           stock_reservations[]
+  technique_bom                                                technique_bom[]
+
+  @@index([kelompok], map: "idx_materials_group")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model payment_accounts {
+  id           Int            @id @default(autoincrement())
+  metode       payment_method
+  nama         String         @db.VarChar(60)
+  nomor        String?        @db.VarChar(40)
+  atas_nama    String?        @db.VarChar(100)
+  gambar_url   String?        @db.VarChar(255)
+  qris_payload String?        @db.VarChar(512)
+  aktif        Boolean        @default(true)
+  urutan       Int            @default(0)
+  payments     payments[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model payments {
+  id               Int              @id @default(autoincrement())
+  invoice_id       Int
+  account_id       Int
+  metode           String           @default("transfer_manual") @db.VarChar(20)
+  bukti_url        String           @db.VarChar(255)
+  bukti_nama       String           @db.VarChar(150)
+  bukti_mime       String           @db.VarChar(50)
+  status           payment_status   @default(menunggu)
+  nominal_diterima Int?
+  alasan           String?
+  catatan          String?
+  diajukan_pada    DateTime         @default(now()) @db.Timestamptz(6)
+  diproses_pada    DateTime?        @db.Timestamptz(6)
+  diproses_oleh    Int?
+  payment_accounts payment_accounts @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users            users?           @relation(fields: [diproses_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  invoices         invoices         @relation(fields: [invoice_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([invoice_id], map: "idx_payments_invoice")
+  @@index([status, diajukan_pada], map: "idx_payments_queue")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model product_bom {
+  product_id  Int
+  material_id Int
+  qty_per_pcs Decimal   @db.Decimal(12, 3)
+  materials   materials @relation(fields: [material_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  products    products  @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([product_id, material_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model refunds {
+  id          Int      @id @default(autoincrement())
+  order_id    Int
+  jumlah      Int
+  alasan      String
+  tujuan      String   @db.VarChar(150)
+  dibuat_oleh Int?
+  waktu       DateTime @default(now()) @db.Timestamptz(6)
+  users       users?   @relation(fields: [dibuat_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders      orders   @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model stock_movements {
+  id                 BigInt              @id @default(autoincrement())
+  material_id        Int
+  jenis              movement_type
+  qty                Decimal             @db.Decimal(12, 3)
+  delta_on_hand      Decimal             @default(0) @db.Decimal(12, 3)
+  delta_reserved     Decimal             @default(0) @db.Decimal(12, 3)
+  saldo_on_hand      Decimal             @db.Decimal(12, 3)
+  saldo_reserved     Decimal             @db.Decimal(12, 3)
+  harga_satuan       Int?
+  order_id           Int?
+  purchase_id        Int?
+  catatan            String?             @db.VarChar(255)
+  oleh               Int?
+  waktu              DateTime            @default(now()) @db.Timestamptz(6)
+  materials          materials           @relation(fields: [material_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users              users?              @relation(fields: [oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders             orders?             @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  material_purchases material_purchases? @relation(fields: [purchase_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([material_id, waktu], map: "idx_movements_material")
+  @@index([order_id], map: "idx_movements_order")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model stock_reservations {
+  order_id    Int
+  material_id Int
+  qty         Decimal            @db.Decimal(12, 3)
+  status      reservation_status @default(aktif)
+  updated_at  DateTime           @default(now()) @db.Timestamptz(6)
+  materials   materials          @relation(fields: [material_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders      orders             @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([order_id, material_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model technique_bom {
+  technique_id     Int
+  print_size_kode  String           @db.VarChar(10)
+  material_id      Int
+  qty_per_pcs      Decimal          @db.Decimal(12, 3)
+  materials        materials        @relation(fields: [material_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  print_sizes      print_sizes      @relation(fields: [print_size_kode], references: [kode], onDelete: NoAction, onUpdate: NoAction)
+  print_techniques print_techniques @relation(fields: [technique_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([technique_id, print_size_kode, material_id])
 }
 
 enum order_mode {
@@ -275,12 +477,6 @@ enum print_area {
   one_side
 }
 
-enum proof_status {
-  menunggu
-  diterima
-  ditolak
-}
-
 enum size_key {
   S
   M
@@ -300,4 +496,60 @@ enum user_role {
 enum view_side {
   front
   back
+}
+
+enum invoice_stage {
+  penuh
+  dp
+  pelunasan
+}
+
+enum invoice_status {
+  terbuka
+  lunas
+  kedaluwarsa
+  batal
+}
+
+enum material_group {
+  bahan_dasar
+  tinta
+  film
+  kemasan
+  aksesori
+  paket
+}
+
+enum material_unit {
+  pcs
+  gram
+  meter
+  lembar
+  ml
+}
+
+enum movement_type {
+  reservasi
+  lepas_reservasi
+  pemakaian
+  pembelian
+  penyesuaian
+}
+
+enum payment_method {
+  bank
+  qris
+  ewallet
+}
+
+enum payment_status {
+  menunggu
+  diterima
+  ditolak
+}
+
+enum reservation_status {
+  aktif
+  terpakai
+  dilepas
 }

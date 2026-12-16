@@ -2,7 +2,7 @@
 // FE memanggil path relatif /api/...; next.config.mjs meneruskannya ke BACKEND_URL sehingga cookie sesi first-party.
 import { ApiError } from './api'
 
-export const USE_API = process.env.NEXT_PUBLIC_USE_API === 'true'
+export const USE_API = process.env.NEXT_PUBLIC_USE_API !== 'false'
 
 // Pesan ramah untuk kode error dari database/backend (docs/prd-backend.md §6)
 const FRIENDLY: Record<string, string> = {
@@ -30,16 +30,24 @@ const FRIENDLY: Record<string, string> = {
 interface ErrBody { error?: { code?: string; message?: string; details?: unknown } }
 
 export async function http<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 20000)
   let res: Response
   try {
     res = await fetch(`/api${path}`, {
       method,
       credentials: 'include',
+      signal: ctrl.signal,
       headers: body === undefined ? undefined : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new ApiError('Permintaan terlalu lama (timeout). Klik Coba lagi.', 408)
+    }
     throw new ApiError('Tidak dapat terhubung ke server.', 0)
+  } finally {
+    clearTimeout(timer)
   }
   if (res.status === 204) return undefined as T
   const json = (await res.json().catch(() => ({}))) as { data?: T } & ErrBody

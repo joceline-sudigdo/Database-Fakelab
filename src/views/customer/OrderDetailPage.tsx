@@ -14,7 +14,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { formatRupiah, formatTanggalJam, waLink } from '@/utils/format'
 
 export default function OrderDetailPage() {
-  const { kode = '' } = useParams<{ kode: string }>()
+  const { kode = '' } = useParams<{ kode: string }>() ?? {}
   const user = useAuthStore((s) => s.user)!
   const o = useAsync(() => orderService.get(kode), [kode])
   const lk = useLookups()

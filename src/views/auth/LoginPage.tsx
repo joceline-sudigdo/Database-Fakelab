@@ -18,7 +18,7 @@ type F = z.infer<typeof schema>
 
 export default function LoginPage() {
   const router = useRouter()
-  const raw = useSearchParams().get('from')
+  const raw = useSearchParams()?.get('from') ?? null
   // Hanya terima path internal agar tidak bisa dipakai untuk redirect ke situs lain.
   const from = raw && raw.startsWith('/') && !raw.startsWith('//') ? raw : null
   const setUser = useAuthStore((s) => s.setUser)

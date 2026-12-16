@@ -31,20 +31,24 @@ export default function MaterialStockPanel() {
   const [status, setStatus] = useState('')
   const [q, setQ] = useState('')
   const [cari, setCari] = useState('')
-  const mats = useAsync(() => stockApi.materials({ kelompok, status, q: cari }), [kelompok, status, cari])
+  const all = useAsync(() => stockApi.materials(), [])
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useState(10)
-  // Habis & menipis selalu di atas supaya langsung terlihat di halaman pertama.
-  const rows = useMemo(() => [...(mats.data ?? [])].sort((a, b) => (URGENSI[a.status ?? ''] ?? 2) - (URGENSI[b.status ?? ''] ?? 2)), [mats.data])
+  // Filter di sisi klien dari daftar bahan yang sudah dimuat agar tidak mengunduh dua kali.
+  const rows = useMemo(() => {
+    const needle = cari.toLowerCase()
+    return (all.data ?? [])
+      .filter((m) => (!kelompok || m.kelompok === kelompok) && (!status || m.status === status) && (!needle || `${m.kode} ${m.nama}`.toLowerCase().includes(needle)))
+      .sort((a, b) => (URGENSI[a.status ?? ''] ?? 2) - (URGENSI[b.status ?? ''] ?? 2))
+  }, [all.data, kelompok, status, cari])
   const pages = Math.max(1, Math.ceil(rows.length / perPage))
   useEffect(() => { setPage(1) }, [kelompok, status, cari, perPage])
   useEffect(() => { if (page > pages) setPage(pages) }, [page, pages])
   const shown = rows.slice((page - 1) * perPage, page * perPage)
-  const all = useAsync(() => stockApi.materials(), [])
   const moves = useAsync(() => stockApi.movements(), [])
   const short = useAsync(() => stockApi.shortage(), [])
   const { flash, node } = useFlash()
-  const reload = () => { mats.reload(); all.reload(); moves.reload(); short.reload() }
+  const reload = () => { all.reload(); moves.reload(); short.reload() }
 
   const ringkas = useMemo(() => {
     const l = all.data ?? []
@@ -88,7 +92,7 @@ export default function MaterialStockPanel() {
           <Field label="Cari kode / nama"><input className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} placeholder="mis. Kaos Putih M" /></Field>
           <div className="flex items-end"><button className="btn btn-outline w-full">Cari</button></div>
         </form>
-        <AsyncState loading={mats.loading} error={mats.error} onRetry={mats.reload} empty={!mats.data?.length} emptyText="Tidak ada bahan yang cocok.">
+        <AsyncState loading={all.loading} error={all.error} onRetry={all.reload} empty={!rows.length} emptyText="Tidak ada bahan yang cocok.">
           <div className="panel overflow-x-auto"><table className="w-full min-w-[46rem] text-left text-sm">
             <thead className="label-tech border-b border-border"><tr>
               <th className="p-3">Bahan</th><th className="p-3 text-right">Fisik</th><th className="p-3 text-right">Dipesan</th>

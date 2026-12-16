@@ -51,8 +51,6 @@ async function main() {
           estimasi_produksi_hari: p.estimasiProduksiHari,
           gambar_url: p.gambar,
           model_url: p.modelUrl,
-          stok: p.stok,
-          stok_minimum: p.stokMinimum,
           aktif: true,
         },
       })
