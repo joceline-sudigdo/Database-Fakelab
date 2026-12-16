@@ -12,7 +12,6 @@ export const swaggerSpec = {
     { name: 'Orders' },
     { name: 'Admin' },
     { name: 'Owner' },
-    { name: 'AI Radar Tren' },
   ],
   paths: {
     '/api/health': { get: { summary: 'Health check', responses: { '200': { description: 'OK' } } } },
@@ -36,9 +35,5 @@ export const swaggerSpec = {
     '/api/owner/expenses': { get: { tags: ['Owner'], summary: 'Daftar pengeluaran', responses: { '200': { description: 'OK' } } }, post: { tags: ['Owner'], summary: 'Tambah pengeluaran', responses: { '201': { description: 'Created' } } } },
     '/api/owner/admins': { get: { tags: ['Owner'], summary: 'Daftar akun admin', responses: { '200': { description: 'OK' } } }, post: { tags: ['Owner'], summary: 'Tambah akun admin', responses: { '201': { description: 'Created' } } } },
     '/api/owner/reports': { get: { tags: ['Owner'], summary: 'Laporan penjualan (v_sales_recap) & laba rugi', responses: { '200': { description: 'OK' } } } },
-    '/api/ai/categories/{kode}/definitions': { get: { tags: ['AI Radar Tren'], summary: 'Definisi atribut & aspek kategori', responses: { '200': { description: 'OK' } } } },
-    '/api/ai/capabilities': { get: { tags: ['AI Radar Tren'], summary: 'Kapasitas efektif mitra (v_capabilities)', responses: { '200': { description: 'OK' } } }, post: { tags: ['AI Radar Tren'], summary: 'Tambah kapasitas produksi', responses: { '201': { description: 'Created' } } } },
-    '/api/ai/recommendations': { post: { tags: ['AI Radar Tren'], summary: 'Minta rekomendasi Radar Tren (proxy ai-service)', responses: { '200': { description: 'OK' } } }, get: { tags: ['AI Radar Tren'], summary: 'Riwayat permintaan rekomendasi', responses: { '200': { description: 'OK' } } } },
-    '/api/ai/summary': { get: { tags: ['AI Radar Tren'], summary: 'Ringkasan lintas kategori (proxy ai-service)', responses: { '200': { description: 'OK' } } } },
   },
 }
