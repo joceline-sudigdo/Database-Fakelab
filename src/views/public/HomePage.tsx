@@ -1,7 +1,6 @@
 'use client'
 import Link from 'next/link'
 import AsyncState from '@/components/common/AsyncState'
-import GarmentArt from '@/components/common/GarmentArt'
 import ProductPhoto from '@/components/common/ProductPhoto'
 import ContactSection from '@/components/common/ContactSection'
 import ProductCard from '@/components/catalog/ProductCard'
@@ -36,10 +35,9 @@ export default function HomePage() {
       {/* HERO: dua panel penuh */}
       <section className="grid lg:grid-cols-2">
         <div className="relative flex min-h-[78vh] flex-col justify-end overflow-hidden bg-muted p-6 sm:p-10">
-          <GarmentArt kategori="tshirt" warna="#0a0a0a" className="absolute left-1/2 top-[5%] h-[46%] w-[46%] -translate-x-1/2" />
           <div className="relative">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Fakelab Studio</p>
-            <h1 className="mt-2 text-6xl sm:text-7xl xl:text-8xl">Desain<br />sendiri.</h1>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Konveksi</p>
+            <h1 className="mt-2 text-6xl sm:text-7xl xl:text-8xl">Baju sesuai<br />budgetmu.</h1>
             <p className="mt-4 max-w-md text-sm text-muted-foreground">Kaos, polo, kemeja, hoodie, jaket, celana, topi, totebag, sampai tumbler. Mulai 12 pcs.</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href="/customizer" className="btn btn-cream">Mulai desain</Link>
@@ -48,7 +46,6 @@ export default function HomePage() {
           </div>
         </div>
         <div className="relative flex min-h-[78vh] flex-col justify-end overflow-hidden bg-primary p-6 text-primary-foreground sm:p-10">
-          <GarmentArt kategori="hoodie" warna="#ffffff" className="absolute left-1/2 top-[5%] h-[46%] w-[46%] -translate-x-1/2" />
           <span className="stamp absolute right-6 top-6 rotate-3 border-foreground bg-background text-foreground">Live preview 3D</span>
           <div className="relative">
             <h2 className="text-6xl sm:text-7xl xl:text-8xl">Lihat 3D-nya.<br />Tahu harganya.</h2>
