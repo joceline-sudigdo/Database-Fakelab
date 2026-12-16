@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { Search } from 'lucide-react'
 import AsyncState from '@/components/common/AsyncState'
 import Field from '@/components/common/Field'
 import GarmentArt from '@/components/common/GarmentArt'
@@ -9,7 +10,7 @@ import { catalogService } from '@/services/catalog.service'
 import { readSmallImage } from '@/utils/files'
 import { categories, categoryLabel, inputCls } from '@/utils/labels'
 import type { Product, ProductCategory } from '@/types'
-import PageTitle from '@/components/dashboard/PageTitle'
+import PageTitle, { CardTitle } from '@/components/dashboard/PageTitle'
 
 // Catatan: kategori mengikuti tipe sistem (9 jenis). Admin dapat memindahkan produk antar kategori, mengubah deskripsi dan gambar.
 function Row({ p, onSaved }: { p: Product; onSaved: () => void }) {
@@ -38,12 +39,20 @@ function Row({ p, onSaved }: { p: Product; onSaved: () => void }) {
 
 export default function AdminCatalog() {
   const { data, loading, error, reload } = useAsync(() => catalogService.list(), [])
+  const [q, setQ] = useState('')
+  const rows = (data ?? []).filter((p) => !q || p.nama.toLowerCase().includes(q.toLowerCase()))
   return (
     <div className="space-y-6">
       <PageTitle eyebrow="Manajemen toko" title="Kelola Katalog" sub="Kelola kategori, deskripsi, dan gambar produk katalog." />
-      <AsyncState loading={loading} error={error} onRetry={reload} empty={!data?.length} emptyText="Belum ada produk. Tambahkan di menu Barang.">
-        <div className="space-y-4">{data?.map((p) => <Row key={p.id} p={p} onSaved={() => undefined} />)}</div>
-      </AsyncState>
+      <section className="panel">
+        <CardTitle count={rows.length} right=<label className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <input className={inputCls + ' pl-9'} placeholder="Cari produk katalog…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari produk katalog" />
+          </label>>Daftar produk katalog</CardTitle>
+        <AsyncState loading={loading} error={error} onRetry={reload} empty={!rows.length} emptyText="Belum ada produk. Tambahkan di menu Barang.">
+          <div className="space-y-4 border-t border-border p-5">{rows.map((p) => <Row key={p.id} p={p} onSaved={() => undefined} />)}</div>
+        </AsyncState>
+      </section>
     </div>
   )
 }

@@ -15,7 +15,7 @@ function Section({ title, children, onSave, hint }: { title: string; children: R
   const [busy, setBusy] = useState(false)
   return (
     <section className="panel space-y-3 p-5">
-      <h2 className="text-lg font-bold">{title}</h2>{hint && <p className="text-sm text-muted-foreground">{hint}</p>}
+      <h2>{title}</h2>{hint && <p className="text-sm text-muted-foreground">{hint}</p>}
       {children}
       <div className="flex items-center gap-3"><button className="btn btn-primary" disabled={busy} onClick={async () => {
         setBusy(true); try { await onSave(); flash(true, 'Tersimpan.') } catch (e) { flash(false, e instanceof Error ? e.message : 'Gagal.') } finally { setBusy(false) } }}>Simpan</button>{node}</div>

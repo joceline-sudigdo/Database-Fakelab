@@ -10,7 +10,7 @@ import { portfolioService } from '@/services/catalog.service'
 import { readSmallImage } from '@/utils/files'
 import { categories, categoryLabel, inputCls } from '@/utils/labels'
 import type { PortfolioItem, ProductCategory } from '@/types'
-import PageTitle from '@/components/dashboard/PageTitle'
+import PageTitle, { CardTitle } from '@/components/dashboard/PageTitle'
 
 const empty: PortfolioItem = { id: '', judul: '', teknik: '', bahan: '', jumlah: 12, kategori: 'tshirt', warna: '#2b2f36' }
 
@@ -42,8 +42,10 @@ export default function AdminPortfolio() {
           {f.id && <button type="button" className="btn btn-outline" onClick={() => setF(empty)}>Batal</button>}{node}
         </div>
       </form>
+      <section className="panel">
+      <CardTitle count={data?.length ?? 0}>Daftar portofolio</CardTitle>
       <AsyncState loading={loading} error={error} onRetry={reload} empty={!data?.length} emptyText="Belum ada entri portofolio.">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 border-t border-border p-5 sm:grid-cols-2 xl:grid-cols-3">
           {data?.map((i) => (
             <div key={i.id}><PortfolioCard item={i} />
               <div className="mt-2 flex gap-2">
@@ -53,6 +55,7 @@ export default function AdminPortfolio() {
           ))}
         </div>
       </AsyncState>
+      </section>
     </div>
   )
 }

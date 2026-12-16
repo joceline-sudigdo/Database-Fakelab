@@ -8,6 +8,7 @@ import StatusBadge from '@/components/common/StatusBadge'
 import ItemSummary from '@/components/dashboard/ItemSummary'
 import OrderTimeline from '@/components/dashboard/OrderTimeline'
 import AdminOrderPayments from '@/components/payment/AdminOrderPayments'
+import PageTitle from '@/components/dashboard/PageTitle'
 import { useAsync } from '@/hooks/useAsync'
 import { useFlash } from '@/hooks/useFlash'
 import { useLookups } from '@/hooks/useLookups'
@@ -39,20 +40,25 @@ export default function AdminOrderDetail() {
 
   return (
     <div className="space-y-6">
-      <Link href="/admin/orders" className="text-sm text-primary">← Pesanan masuk</Link>
+      <Link href="/admin/orders" className="font-code text-[11px] font-bold uppercase tracking-[0.16em] text-primary hover:underline">← Pesanan masuk</Link>
       <AsyncState loading={o.loading} error={o.error} onRetry={o.reload} empty={!order} emptyText="Pesanan tidak ditemukan.">
         {order && (<>
-          <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="font-mono text-2xl font-bold">{order.kode}</h1><StatusBadge s={order.status} /></div>
+          <PageTitle eyebrow="Detail pesanan" title={order.kode} sub={`${order.customerNama} · ${formatTanggalJam(order.tanggal)}`} right={<StatusBadge s={order.status} />} />
           <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
             <div className="space-y-4">
               <section className="panel p-5 text-sm">
-                <h2 className="mb-2 text-lg font-bold">Informasi</h2>
-                <p>Pelanggan: {order.customerNama}</p><p>Tanggal: {formatTanggalJam(order.tanggal)}</p>
-                <p>Opsi: {order.mode === 'mau_nawar' ? 'Mau Nawar' : 'Langsung Bayar'}</p>
-                <p>Telepon: {order.alamat.telepon}</p>
-                <p>Alamat: {order.alamat.alamat}, {order.alamat.kota} {order.alamat.kodePos}</p>
-                {order.catatan && <p>Catatan pelanggan: {order.catatan}</p>}
-                <p>Estimasi: {formatRupiah(order.estimasiTotal)} · Final: {order.hargaFinal !== null ? formatRupiah(order.hargaFinal) : 'belum ditetapkan'}</p>
+                <h2 className="mb-4">Informasi</h2>
+                <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                  {([
+                    ['Pelanggan', order.customerNama], ['Tanggal', formatTanggalJam(order.tanggal)],
+                    ['Opsi', order.mode === 'mau_nawar' ? 'Mau Nawar' : 'Langsung Bayar'], ['Telepon', order.alamat.telepon],
+                    ['Estimasi', formatRupiah(order.estimasiTotal)], ['Harga final', order.hargaFinal !== null ? formatRupiah(order.hargaFinal) : 'Belum ditetapkan'],
+                  ] as const).map(([k, v]) => (
+                    <div key={k}><dt className="label-tech">{k}</dt><dd className="mt-0.5 font-medium">{v}</dd></div>
+                  ))}
+                  <div className="sm:col-span-2"><dt className="label-tech">Alamat</dt><dd className="mt-0.5 font-medium">{order.alamat.alamat}, {order.alamat.kota} {order.alamat.kodePos}</dd></div>
+                  {order.catatan && <div className="sm:col-span-2"><dt className="label-tech">Catatan pelanggan</dt><dd className="mt-0.5">{order.catatan}</dd></div>}
+                </dl>
               </section>
               <AsyncState loading={lk.loading} error={lk.error} onRetry={lk.reload} empty={!lk.data}>
                 {lk.data && order.items.map((i) => (
@@ -65,7 +71,7 @@ export default function AdminOrderDetail() {
 
             <div className="space-y-4">
               <section className="panel space-y-3 p-5 text-sm">
-                <h2 className="text-lg font-bold">Tindakan admin</h2>
+                <h2>Tindakan admin</h2>
                 {canPrice && (<>
                   <Field label="Harga final (Rp, sudah termasuk ongkir)"><input className={inputCls} inputMode="numeric" value={harga} onChange={(e) => setHarga(e.target.value.replace(/\D/g, ''))} placeholder={String(order.hargaFinal ?? order.estimasiTotal)} /></Field>
                   <button className="btn btn-primary w-full" disabled={busy || !harga} onClick={() => run(() => orderService.setFinalPrice(kode, Number(harga), note), 'Harga final ditetapkan. Pesanan menunggu pembayaran.')}>Tetapkan harga final</button>

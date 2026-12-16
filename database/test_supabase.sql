@@ -109,7 +109,13 @@ BEGIN
         v_inv := fn_change_term(v_order, 'dp');
         r := r || pg_temp.cek('Ganti termin ke DP 50%', v_inv.tahap = 'dp' AND v_inv.nominal_dasar = 756000, 'Rp' || v_inv.nominal_tagihan);
 
-        SELECT id INTO v_qris FROM payment_accounts WHERE metode = 'qris' AND qris_payload IS NOT NULL ORDER BY urutan LIMIT 1;
+        -- Kanal QRIS uji (merchant fiktif); ikut dibatalkan bersama data uji lain.
+        INSERT INTO payment_accounts(metode, nama, qris_payload, aktif, urutan)
+             VALUES ('qris', 'QRIS UJI',
+                     '00020101021151440014ID.CO.QRIS.WWW0215ID00000000000000303UMI5204599953033605802ID5911FAKELAB UJI6006MALANG6105651416304'
+                     || fn_crc16_ccitt('00020101021151440014ID.CO.QRIS.WWW0215ID00000000000000303UMI5204599953033605802ID5911FAKELAB UJI6006MALANG6105651416304'),
+                     true, 99)
+          RETURNING id INTO v_qris;
         v_txt := fn_invoice_qris(v_inv.id, v_qris);
         r := r || pg_temp.cek('QRIS dinamis berisi nominal tagihan',
                               v_txt LIKE '%54' || lpad(length(v_inv.nominal_tagihan::text)::text, 2, '0') || v_inv.nominal_tagihan || '%'

@@ -27,7 +27,7 @@
 | Frontend | Next.js 14 di root repo. Semua data masih mock localStorage lewat `src/services/*.service.ts` (`mockRequest`). Setelah API siap, Anggota A mengganti isi service menjadi `fetch`. |
 | Storage | Bucket Supabase **belum dibuat** (tugas backend, lihat §10). |
 
-Isi database yang sudah ada: 29 tabel, 14 enum, 33 fungsi, 10 trigger, 9 view. Data awal: 9 kategori produk, 4 ukuran cetak (A3/A4/A5/LOGO), 3 tier diskon, `store_settings`, 3 kanal pembayaran contoh (BCA, QRIS "FAKELAB DEMO", DANA), 7 bahan non-dasar + paket kemasan. **Produk, kain, teknik, akun, dan bahan dasar belum ada** → diisi seed backend (§11).
+Isi database yang sudah ada: 29 tabel, 14 enum, 33 fungsi, 10 trigger, 9 view. Data awal: 9 kategori produk, 4 ukuran cetak (A3/A4/A5/LOGO), 3 tier diskon, `store_settings`, 2 kanal pembayaran contoh (BCA, DANA; QRIS asli diisi owner, tidak di-seed), 7 bahan non-dasar + paket kemasan. **Produk, kain, teknik, akun, dan bahan dasar belum ada** → diisi seed backend (§11).
 
 ## 2. Ruang lingkup backend
 

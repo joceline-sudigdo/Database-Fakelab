@@ -9,7 +9,7 @@ import { useAsync } from '@/hooks/useAsync'
 import { useFlash } from '@/hooks/useFlash'
 import { authService } from '@/services/auth.service'
 import { inputCls } from '@/utils/labels'
-import PageTitle from '@/components/dashboard/PageTitle'
+import PageTitle, { CardTitle } from '@/components/dashboard/PageTitle'
 
 const schema = z.object({ nama: z.string().min(2, 'Nama minimal 2 karakter'), email: z.string().email('Email tidak valid'), password: z.string().min(8, 'Minimal 8 karakter') })
 type F = z.infer<typeof schema>
@@ -38,14 +38,21 @@ export default function OwnerAdmins() {
         <div className="flex items-start pt-5"><button className="btn btn-primary w-full" disabled={isSubmitting}>Tambah admin</button></div>
         <div className="sm:col-span-4">{node}</div>
       </form>
+      <section className="panel">
+      <CardTitle count={data?.length ?? 0}>Daftar admin</CardTitle>
       <AsyncState loading={loading} error={error} onRetry={reload} empty={!data?.length} emptyText="Belum ada akun admin.">
-        <ul className="panel divide-y divide-border">{data?.map((u) => (
-          <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-            <span>{u.nama} <span className="text-muted-foreground">· {u.email}</span></span>
-            <span className="flex items-center gap-3"><span className={u.aktif ? 'text-success' : 'text-destructive'}>{u.aktif ? 'Aktif' : 'Nonaktif'}</span>
-              <button className="btn btn-outline px-3 py-1" disabled={busyId === u.id} onClick={() => toggle(u.id, !u.aktif)}>{u.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button></span>
+        <ul className="divide-y divide-border border-t border-border">{data?.map((u) => (
+          <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm">
+            <span className="flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-field bg-brand font-code text-xs font-bold text-white">
+                {u.nama.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</span>
+              <span><span className="block font-semibold">{u.nama}</span><span className="text-muted-foreground">{u.email}</span></span>
+            </span>
+            <span className="flex items-center gap-3"><span className="badge inline-flex items-center gap-1.5 whitespace-nowrap" data-status={u.aktif ? 'diterima' : 'ditolak'}>{u.aktif ? 'Aktif' : 'Nonaktif'}</span>
+              <button className="btn btn-outline h-8 px-3 normal-case tracking-normal" disabled={busyId === u.id} onClick={() => toggle(u.id, !u.aktif)}>{u.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button></span>
           </li>))}</ul>
       </AsyncState>
+      </section>
     </div>
   )
 }

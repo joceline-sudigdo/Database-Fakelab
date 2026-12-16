@@ -12,12 +12,11 @@ import { inputCls } from '@/utils/labels'
 import MaterialManager from './MaterialManager'
 import RecipeEditor from './RecipeEditor'
 import { MaterialPicker } from './MaterialPicker'
-import PageTitle from '@/components/dashboard/PageTitle'
+import PageTitle, { CardTitle } from '@/components/dashboard/PageTitle'
 import { Boxes, Lock, PackageX, TriangleAlert } from 'lucide-react'
 
 const GROUPS: [string, string][] = [['', 'Semua kelompok'], ['bahan_dasar', 'Bahan dasar (kaos polos dll.)'], ['tinta', 'Tinta'],
   ['film', 'Film'], ['kemasan', 'Kemasan'], ['aksesori', 'Aksesori']]
-const STATUS_TONE: Record<string, string> = { aman: 'text-success', menipis: 'text-destructive', habis: 'text-destructive' }
 // Baris yang perlu segera dibeli diberi latar merah tipis (habis lebih pekat) + garis kiri.
 const ROW_TONE: Record<string, string> = { menipis: 'bg-destructive/[0.06] shadow-[inset_4px_0_0_hsl(var(--destructive))]', habis: 'bg-destructive/[0.14] shadow-[inset_4px_0_0_hsl(var(--destructive))]' }
 const URGENSI: Record<string, number> = { habis: 0, menipis: 1 }
@@ -80,12 +79,14 @@ export default function MaterialStockPanel() {
       <div className="flex flex-wrap gap-2 border-b-2 border-border" role="tablist">
         {([['stok', 'Daftar stok'], ['mutasi', 'Riwayat mutasi'], ['kekurangan', `Kekurangan untuk pesanan${short.data?.length ? ` (${short.data.length})` : ''}`], ['bahan', 'Kelola bahan'], ['resep', 'Resep (BOM)']] as [Tab, string][]).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`-mb-0.5 border-b-4 px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-widest ${tab === k ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{l}</button>
+            className={`-mb-0.5 border-b-4 px-3 py-2 text-[11px] font-bold uppercase tracking-widest ${tab === k ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{l}</button>
         ))}
       </div>
 
       {tab === 'stok' && (<>
-        <form className="grid gap-3 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); setCari(q.trim()) }}>
+        <section className="panel">
+        <CardTitle count={rows.length}>Daftar stok bahan</CardTitle>
+        <form className="grid gap-3 border-t border-border px-5 py-4 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); setCari(q.trim()) }}>
           <Field label="Kelompok"><select className={inputCls} value={kelompok} onChange={(e) => setKelompok(e.target.value)}>
             {GROUPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
           <Field label="Status"><select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -94,26 +95,26 @@ export default function MaterialStockPanel() {
           <div className="flex items-end"><button className="btn btn-outline w-full">Cari</button></div>
         </form>
         <AsyncState loading={mats.loading} error={mats.error} onRetry={mats.reload} empty={!mats.data?.length} emptyText="Tidak ada bahan yang cocok.">
-          <div className="panel overflow-x-auto"><table className="w-full min-w-[46rem] text-left text-sm">
-            <thead className="label-tech border-b border-border"><tr>
-              <th className="p-3">Bahan</th><th className="p-3 text-right">Fisik</th><th className="p-3 text-right">Dipesan</th>
+          <div className="overflow-x-auto"><table className="w-full min-w-[46rem] text-left text-sm">
+            <thead className="label-tech border-y border-border"><tr>
+              <th className="p-3 pl-5">Bahan</th><th className="p-3 text-right">Fisik</th><th className="p-3 text-right">Dipesan</th>
               <th className="p-3 text-right">Tersedia</th><th className="p-3 text-right">Minimum</th><th className="p-3">Status</th></tr></thead>
             <tbody>{shown.map((m) => (
               <tr key={m.id} className={`border-b border-border ${ROW_TONE[m.status ?? ''] ?? ''}`}>
-                <td className="p-3"><span className="block">{m.nama}</span><span className="font-mono text-[11px] text-muted-foreground">{m.kode}</span></td>
+                <td className="p-3 pl-5"><span className="block font-semibold">{m.nama}</span><span className="font-code text-[11px] text-muted-foreground">{m.kode}</span></td>
                 <td className="whitespace-nowrap p-3 text-right font-mono">{num(m.onHand)} {m.satuan}</td>
                 <td className="whitespace-nowrap p-3 text-right font-mono">{num(m.reserved)}</td>
                 <td className="whitespace-nowrap p-3 text-right font-mono font-bold">{num(m.available)}</td>
                 <td className="whitespace-nowrap p-3 text-right font-mono">{num(m.stokMinimum)}</td>
-                <td className={`whitespace-nowrap p-3 font-mono text-[11px] font-bold uppercase ${STATUS_TONE[m.status ?? ''] ?? ''}`}>{m.status === 'menipis' || m.status === 'habis' ? `⚠ ${m.status}` : (m.status ?? '-')}</td>
+                <td className="whitespace-nowrap p-3">{m.status ? <span className="badge inline-flex items-center gap-1.5 whitespace-nowrap capitalize" data-status={m.status === 'aman' ? 'diterima' : m.status === 'menipis' ? 'pending' : 'ditolak'}>{m.status}</span> : '-'}</td>
               </tr>))}</tbody></table>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs">
               <span className="text-muted-foreground">
                 {rows.length ? `${(page - 1) * perPage + 1}–${Math.min(page * perPage, rows.length)} dari ${rows.length} bahan` : ''}
               </span>
               <div className="flex items-center gap-2">
                 <label className="flex items-center gap-1 text-muted-foreground">Per halaman
-                  <select className="border border-border bg-background px-2 py-1" value={perPage} onChange={(e) => setPerPage(Number(e.target.value))}>
+                  <select className="rounded-field border border-border bg-muted/70 px-2 py-1" value={perPage} onChange={(e) => setPerPage(Number(e.target.value))}>
                     {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
                   </select>
                 </label>
@@ -126,6 +127,7 @@ export default function MaterialStockPanel() {
             </div>
           </div>
         </AsyncState>
+        </section>
       </>)}
 
       {tab === 'mutasi' && (
@@ -182,7 +184,7 @@ function PurchaseForm({ materials, onDone }: { materials: Material[]; onDone: (o
   }
   return (
     <form onSubmit={submit} className="panel space-y-3 p-5">
-      <h2 className="text-lg font-bold">Pembelian bahan</h2>
+      <h2 className="section-title">Pembelian bahan</h2>
       <Field label="Bahan"><MaterialPicker materials={materials} value={id} onChange={(v) => { setId(v); const mm = materials.find((x) => x.id === v); if (mm && !harga) setHarga(String(mm.hargaBeliTerakhir || '')) }} /></Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label={`Jumlah${m ? ` (${m.satuan})` : ''}`}><input className={inputCls} inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></Field>
@@ -209,7 +211,7 @@ function AdjustForm({ materials, onDone }: { materials: Material[]; onDone: (ok:
   }
   return (
     <form onSubmit={submit} className="panel space-y-3 p-5">
-      <h2 className="text-lg font-bold">Penyesuaian (stock opname)</h2>
+      <h2 className="section-title">Penyesuaian stok</h2>
       <Field label="Bahan"><MaterialPicker materials={materials} value={id} onChange={setId} /></Field>
       <Field label="Selisih (+/−)"><input className={inputCls} inputMode="decimal" value={delta} onChange={(e) => setDelta(e.target.value)} placeholder="-2 atau 5" /></Field>
       <Field label="Alasan"><input className={inputCls} value={alasan} onChange={(e) => setAlasan(e.target.value)} placeholder="cacat jahitan, hasil hitung fisik" /></Field>

@@ -9,7 +9,7 @@ import { formatTanggalJam } from '@/utils/format'
 import { inputCls } from '@/utils/labels'
 import MaterialStockPanel from '@/components/stock/MaterialStockPanel'
 import { USE_API } from '@/services/http'
-import PageTitle from '@/components/dashboard/PageTitle'
+import PageTitle, { CardTitle } from '@/components/dashboard/PageTitle'
 
 /** Mode API: stok per bahan dari database. Mode mock: stok per produk (prototipe lama). */
 export default function AdminStock() {
@@ -46,13 +46,14 @@ function ProductStockMock() {
           <div className="flex items-end"><button className="btn btn-primary w-full" disabled={busy}>Terapkan</button></div>
           <div className="sm:col-span-4">{node}</div>
         </form>
-        <div className="panel overflow-x-auto"><table className="w-full min-w-[28rem] text-left text-sm">
-          <thead className="label-tech border-b border-border"><tr><th className="p-3">Produk</th><th className="p-3">Stok</th><th className="p-3">Minimum</th><th className="p-3">Status</th></tr></thead>
+        <section className="panel"><CardTitle count={prods.data?.length ?? 0}>Daftar stok</CardTitle>
+        <div className="overflow-x-auto"><table className="w-full min-w-[28rem] text-left text-sm">
+          <thead className="label-tech border-y border-border"><tr><th className="p-3 pl-5">Produk</th><th className="p-3">Stok</th><th className="p-3">Minimum</th><th className="p-3">Status</th></tr></thead>
           <tbody>{prods.data?.map((p) => { const low = p.stok <= p.stokMinimum; return (
-            <tr key={p.id} className="border-b border-border"><td className="p-3">{p.nama}</td><td className="p-3 font-mono">{p.stok}</td><td className="p-3 font-mono">{p.stokMinimum}</td>
-              <td className={`p-3 ${low ? 'text-destructive' : 'text-success'}`}>{low ? 'Stok rendah' : 'Aman'}</td></tr>) })}</tbody></table></div>
+            <tr key={p.id} className="border-b border-border last:border-0"><td className="p-3 pl-5 font-semibold">{p.nama}</td><td className="p-3 font-mono">{p.stok}</td><td className="p-3 font-mono">{p.stokMinimum}</td>
+              <td className="p-3"><span className="badge inline-flex items-center gap-1.5 whitespace-nowrap" data-status={low ? 'ditolak' : 'diterima'}>{low ? 'Stok rendah' : 'Aman'}</span></td></tr>) })}</tbody></table></div></section>
       </AsyncState>
-      <h2 className="text-xl font-bold">Riwayat penyesuaian</h2>
+      <h2 className="section-title">Riwayat penyesuaian</h2>
       <AsyncState loading={logs.loading} error={logs.error} onRetry={logs.reload} empty={!logs.data?.length} emptyText="Belum ada penyesuaian manual.">
         <ul className="panel divide-y divide-border text-sm">{logs.data?.map((l) => (
           <li key={l.id} className="flex flex-wrap justify-between gap-2 p-3"><span>{prods.data?.find((p) => p.id === l.productId)?.nama ?? l.productId} · {l.catatan}</span>

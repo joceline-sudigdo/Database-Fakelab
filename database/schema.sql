@@ -1109,15 +1109,12 @@ INSERT INTO store_settings(key, value) VALUES
  ('batas_bayar_jam','24'),('dp_persen','50'),('minimal_dp','1000000'),('pelunasan_hari','7'),
  ('kode_unik_maks','499'),('maks_perpanjang','3'),('mode_cek_stok','peringatan');
 
--- Kanal contoh: ganti nomor dan atas nama dengan data mitra sebelum dipakai
--- Teks QRIS contoh (merchant fiktif "FAKELAB DEMO", tidak bisa dibayar). Ganti dengan teks QRIS asli mitra.
+-- Kanal contoh: ganti nomor dan atas nama dengan data mitra sebelum dipakai.
+-- QRIS sengaja TIDAK di-seed: QR dengan NMID fiktif ditolak GoPay/Jago dkk.
+-- Owner menambahkan kanal QRIS asli lewat panel (Pembayaran > Rekening & aturan) atau SQL:
+--   INSERT INTO payment_accounts(metode, nama, qris_payload, urutan) VALUES ('qris','QRIS Toko','<teks QRIS asli>',2);
 INSERT INTO payment_accounts(metode, nama, nomor, atas_nama, gambar_url, qris_payload, urutan) VALUES
  ('bank','BCA','0000000000','FAKELAB (contoh)',NULL,NULL,1),
- ('qris','QRIS Toko',NULL,NULL,'/uploads/qris/contoh.png',
-  '00020101021151440014ID.CO.QRIS.WWW0215ID00000000000000303UMI520459995303360'
-  || '5802ID5912FAKELAB DEMO6006MALANG6105651416304'
-  || fn_crc16_ccitt('00020101021151440014ID.CO.QRIS.WWW0215ID00000000000000303UMI520459995303360'
-                    || '5802ID5912FAKELAB DEMO6006MALANG6105651416304'),2),
  ('ewallet','DANA','080000000000','FAKELAB (contoh)',NULL,NULL,3);
 
 INSERT INTO materials(kode, nama, kelompok, satuan, stok_minimum) VALUES
