@@ -6,15 +6,12 @@ dist
 .env*.local
 *.tsbuildinfo
 .claude
-
-# Proposal PKM berisi biodata, jangan di-commit
-Laporan/
 server/node_modules
 server/dist
 server/uploads
 server/.env
-ai-service/.venv
-ai-service/.env
-ai-service/data/raw
-ai-service/data/external
 __pycache__/
+
+# Data pribadi dan sisa modul AI: jangan pernah di-commit
+Laporan/
+ai-service/
