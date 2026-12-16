@@ -34,10 +34,10 @@ export default function HomePage() {
     <>
       {/* HERO: dua panel penuh */}
       <section className="grid lg:grid-cols-2">
-        <div className="relative flex min-h-[78vh] flex-col justify-end overflow-hidden bg-muted p-6 sm:p-10">
+        <div className="relative flex min-h-[58vh] lg:min-h-[78vh] flex-col justify-end overflow-hidden bg-muted p-6 sm:p-10">
           <div className="relative">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Konveksi</p>
-            <h1 className="mt-2 text-6xl sm:text-7xl xl:text-8xl">Baju sesuai<br />budgetmu.</h1>
+            <h1 className="mt-2 text-5xl min-[400px]:text-6xl sm:text-7xl xl:text-8xl">Baju sesuai<br />budgetmu.</h1>
             <p className="mt-4 max-w-md text-sm text-muted-foreground">Kaos, polo, kemeja, hoodie, jaket, celana, topi, totebag, sampai tumbler. Mulai 12 pcs.</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href="/customizer" className="btn btn-cream">Mulai desain</Link>
@@ -45,10 +45,10 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-        <div className="relative flex min-h-[78vh] flex-col justify-end overflow-hidden bg-primary p-6 text-primary-foreground sm:p-10">
+        <div className="relative flex min-h-[58vh] lg:min-h-[78vh] flex-col justify-end overflow-hidden bg-primary p-6 text-primary-foreground sm:p-10">
           <span className="stamp absolute right-6 top-6 rotate-3 border-foreground bg-background text-foreground">Live preview 3D</span>
           <div className="relative">
-            <h2 className="text-6xl sm:text-7xl xl:text-8xl">Lihat 3D-nya.<br />Tahu harganya.</h2>
+            <h2 className="text-5xl min-[400px]:text-6xl sm:text-7xl xl:text-8xl">Lihat <span className="whitespace-nowrap">3D-nya.</span><br />Tahu harganya.</h2>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href="/customizer" className="btn border-background bg-background text-foreground hover:border-foreground hover:bg-foreground hover:text-background">Buka studio 3D</Link>
               <Link href="/pricelist" className="btn border-background text-background hover:bg-background hover:text-foreground">Simulasi harga</Link>

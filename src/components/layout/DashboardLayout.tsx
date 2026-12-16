@@ -1,10 +1,10 @@
 'use client'
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   BookOpen, Boxes, ChevronRight, CreditCard, FolderOpen, History, LayoutDashboard, ListChecks, LogOut, type LucideIcon,
-  ClipboardList, PieChart, ReceiptText, Shirt, Table2, Users, Wallet,
+  ClipboardList, Menu, PieChart, ReceiptText, Shirt, Table2, Users, Wallet, X,
 } from 'lucide-react'
 import NavLink from './NavLink'
 import Logo from './Logo'
@@ -58,21 +58,46 @@ function AdminShell({ children }: { children: ReactNode }) {
   const all = groups.flatMap((g) => g.items)
   const current = all.find((n) => pathname === n.to || pathname.startsWith(n.to + '/'))
   const detail = current && pathname !== current.to ? decodeURIComponent(pathname.slice(current.to.length + 1)) : null
+  // Di bawah lg sidebar jadi drawer: tertutup saat pindah halaman, tombol Esc, atau ketuk latar.
+  const [open, setOpen] = useState(false)
+  useEffect(() => { setOpen(false) }, [pathname])
+  // Drawer tertutup di layar kecil tidak boleh terjangkau Tab/pembaca layar.
+  const [desktop, setDesktop] = useState(true)
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const sync = () => { setDesktop(mq.matches); if (mq.matches) setOpen(false) }
+    sync(); mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
+  const hidden = !desktop && !open
+  useEffect(() => {
+    if (!open) return
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('keydown', esc)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = prev }
+  }, [open])
   const link = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-3 whitespace-nowrap px-6 py-2.5 font-code text-[13px] tracking-[0.08em] transition-colors ${isActive ? 'bg-brand font-bold text-white' : 'text-white/80 hover:bg-white/5 hover:text-white'}`
 
   return (
     <div className="admin-ui min-h-screen lg:grid lg:grid-cols-[16.5rem_1fr] print:block">
-      <aside className="flex flex-col bg-[#0a0a0a] text-white print:hidden lg:sticky lg:top-0 lg:h-screen">
+      {open && <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setOpen(false)} aria-hidden />}
+      <aside id="admin-nav" ref={(el) => { el?.toggleAttribute('inert', hidden) }} aria-hidden={hidden || undefined}
+        className={`fixed inset-y-0 left-0 z-50 flex w-[17rem] max-w-[85vw] flex-col bg-[#0a0a0a] text-white transition-transform duration-200 print:hidden lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:max-w-none lg:translate-x-0 ${open ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
+        <button type="button" className="absolute right-3 top-5 flex h-9 w-9 items-center justify-center rounded-field text-white/70 hover:bg-white/10 hover:text-white lg:hidden" onClick={() => setOpen(false)} aria-label="Tutup menu">
+          <X className="h-5 w-5" />
+        </button>
         <Link href="/" className="flex items-center gap-3 px-6 pb-4 pt-6" aria-label="FAKELAB, beranda">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo-f.png" alt="" width={44} height={44} className="h-11 w-11 shrink-0" />
           <span className="font-gothic text-[1.55rem] leading-[0.95]">Fakelab<br />Website</span>
         </Link>
-        <nav className="flex gap-1 overflow-x-auto pb-3 lg:flex-1 lg:flex-col lg:gap-0 lg:overflow-y-auto" aria-label="Navigasi panel">
+        <nav className="flex flex-1 flex-col overflow-y-auto pb-3" aria-label="Navigasi panel">
           {groups.map((g) => (
-            <div key={g.title} className="flex lg:flex-col">
-              <p className="hidden px-6 pb-2 pt-5 font-code text-[10px] uppercase tracking-[0.22em] text-white/45 lg:block">{g.title}</p>
+            <div key={g.title} className="flex flex-col">
+              <p className="px-6 pb-2 pt-5 font-code text-[10px] uppercase tracking-[0.22em] text-white/45">{g.title}</p>
               {g.items.map((n) => {
                 const Icon = n.icon
                 return <NavLink key={n.to} href={n.to} className={link}>{Icon && <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden />}{n.label}</NavLink>
@@ -80,7 +105,7 @@ function AdminShell({ children }: { children: ReactNode }) {
             </div>
           ))}
         </nav>
-        <div className="hidden space-y-3 p-5 lg:block">
+        <div className="space-y-3 p-5">
           <div className="flex items-center gap-3 rounded-field bg-white/[0.08] p-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-field bg-brand font-code text-xs font-bold">{initials(user?.nama)}</span>
             <span className="min-w-0"><span className="block truncate text-sm font-semibold">{user?.nama}</span>
@@ -91,22 +116,23 @@ function AdminShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="min-w-0">
-        <header className="flex h-16 items-center justify-between gap-4 border-b border-border bg-card px-5 print:hidden lg:px-9">
-          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
-            <span className="text-muted-foreground">{owner ? 'Owner' : 'Admin'}</span>
-            <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-card px-4 print:hidden sm:px-5 lg:static lg:px-9">
+          <button type="button" className="btn btn-outline h-9 shrink-0 px-2.5 lg:hidden" onClick={() => setOpen(true)}
+            aria-label="Buka menu panel" aria-expanded={open} aria-controls="admin-nav"><Menu className="h-5 w-5" /></button>
+          <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+            <span className="hidden text-muted-foreground sm:inline">{owner ? 'Owner' : 'Admin'}</span>
+            <ChevronRight className="hidden h-3.5 w-3.5 text-muted-foreground sm:block" aria-hidden />
             {detail ? (<>
-              <Link href={current!.to} className="text-muted-foreground hover:text-foreground">{current!.label}</Link>
+              <Link href={current!.to} className="shrink-0 text-muted-foreground hover:text-foreground">{current!.label}</Link>
               <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
               <span className="truncate font-code font-semibold">{detail}</span>
             </>) : <span className="font-semibold">{current?.label ?? 'Panel'}</span>}
           </nav>
-          <button className="btn btn-outline h-9 px-3 lg:hidden" onClick={out} aria-label="Keluar"><LogOut className="h-4 w-4" /></button>
-          <span className="hidden items-center gap-2 font-code text-[11px] uppercase tracking-[0.16em] text-muted-foreground lg:flex">
+                    <span className="hidden items-center gap-2 font-code text-[11px] uppercase tracking-[0.16em] text-muted-foreground lg:flex">
             <ReceiptText className="h-4 w-4" aria-hidden /> Panel {owner ? 'owner' : 'admin'}
           </span>
         </header>
-        <main className="mx-auto max-w-[1400px] px-5 py-8 lg:px-9 lg:py-10">{children}</main>
+        <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-5 sm:py-8 lg:px-9 lg:py-10">{children}</main>
       </div>
     </div>
   )
