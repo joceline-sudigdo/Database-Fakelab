@@ -8,6 +8,8 @@ import catalogRoutes from './routes/catalog.routes'
 import ordersRoutes from './routes/orders.routes'
 import adminRoutes from './routes/admin.routes'
 import ownerRoutes from './routes/owner.routes'
+import { adminPaymentRouter, customerPaymentRouter, ownerPaymentRouter } from './routes/payment.routes'
+import { adminStockRouter, ownerStockRouter } from './routes/stock.routes'
 import { swaggerSpec } from './swagger'
 import { errorHandler } from './middleware/errorHandler'
 
@@ -26,6 +28,10 @@ export function createApp() {
 
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec))
   app.use('/api/auth', authRoutes)
+  // Modul payment + stok (role C) dipasang lebih dulu: endpoint yang sama di router lama tidak lagi dipakai.
+  app.use('/api', customerPaymentRouter)
+  app.use('/api/admin', adminPaymentRouter, adminStockRouter)
+  app.use('/api/owner', ownerPaymentRouter, ownerStockRouter)
   app.use('/api', catalogRoutes)
   app.use('/api/orders', ordersRoutes)
   app.use('/api/admin', adminRoutes)

@@ -221,6 +221,8 @@ Semua path diawali `/api`. Body/response JSON **camelCase** (map dari kolom snak
    - Mode `peringatan` (default) → simpan tetap, kembalikan `peringatanBahan: [...]` di respons.
 7. Respons 201: pesanan + tagihan (jika ada).
 
+> **Status (16 Des):** endpoint §9.3, pembayaran/tagihan di §9.4, refund/kanal/pengaturan/laporan kas di §9.5, panel bahan §9.4, seluruh §9.6, dan `/owner/reports/inventory` **sudah dibuat role C** di `server/src/routes/payment.routes.ts` dan `server/src/routes/stock.routes.ts` (helper `server/src/lib/db.ts`, `server/src/lib/storage.ts`), dipasang di `app.ts` sebelum router lama. Semuanya memakai `$queryRaw` ke fungsi/view DB, jadi tidak bergantung pada model Prisma. Endpoint lama yang tertimpa (`PATCH /admin/payments/:id/verify`, `GET/POST /admin/stock`, `POST /orders/:kode/payment-proof`) boleh dihapus BE. Sisa untuk BE: auth, katalog, checkout (§9.2), status pesanan, harga final, master data.
+
 ### 9.3 Tagihan dan pembayaran (customer)
 
 | Method | Path | DB / catatan |
