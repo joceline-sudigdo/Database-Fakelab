@@ -66,7 +66,7 @@ export default function CustomizerPage() {
     const okSizes = allowedPrintSizes(product.kategori)
     const printSize = o.printSizes.find((s) => s.id === config.printSize && okSizes.includes(s.id)) ?? o.printSizes.find((s) => okSizes.includes(s.id)) ?? o.printSizes[0]
     const [w, h] = printSize.cm.match(/\d+/g)!.map(Number)
-    const effective = { ...config, fabricId: fabric.id, techniqueId: technique.id, printSize: printSize.id }
+    const effective = { ...config, productId: product.id, fabricId: fabric.id, techniqueId: technique.id, printSize: printSize.id }
     return { fabric, technique, printSize, sizeCm: { w, h }, effective, estimate: estimatePrice({ config: effective, product, fabric, technique, printSize, tiers: o.tiers, settings: o.settings }) }
   }, [product, opt.data, config])
 
