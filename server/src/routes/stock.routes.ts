@@ -4,7 +4,7 @@ import { Router } from 'express'
 import { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { AppError } from '../lib/errors'
-import { h, intParam, q, read, withActor, type Row } from '../lib/db'
+import { h, intParam, q, read, withActor, type Row, type Tx } from '../lib/db'
 import { requireRole } from '../middleware/auth'
 
 const GROUPS = ['bahan_dasar', 'tinta', 'film', 'kemasan', 'aksesori', 'paket'] as const
@@ -137,6 +137,25 @@ adminStockRouter.put('/materials/:id/components', h(async (req, res) => {
 }))
 
 // ---- Resep produk dan teknik ----
+/** Cek rujukan resep sebelum menyimpan, supaya pesan error-nya jelas (bukan "masih dipakai"). */
+async function checkRecipeRefs(tx: Tx, owner: { table: 'products' | 'print_techniques'; id: number; label: string },
+  materialIds: number[], sizeKodes: string[] = []) {
+  const own = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM ${Prisma.raw(owner.table)} WHERE id = ${owner.id}`
+  if (!own[0]?.n) throw new AppError(404, 'TIDAK_DITEMUKAN', `${owner.label} tidak ditemukan.`)
+  const mats = [...new Set(materialIds)]
+  if (mats.length) {
+    const found = await tx.$queryRaw<{ id: number }[]>`SELECT id FROM materials WHERE id IN (${Prisma.join(mats)})`
+    const missing = mats.filter((m) => !found.some((f) => f.id === m))
+    if (missing.length) throw new AppError(422, 'BAHAN_TIDAK_ADA', `Bahan tidak ditemukan (id ${missing.join(', ')}).`)
+  }
+  const sizes = [...new Set(sizeKodes)]
+  if (sizes.length) {
+    const found = await tx.$queryRaw<{ kode: string }[]>`SELECT kode FROM print_sizes WHERE kode IN (${Prisma.join(sizes)})`
+    const missing = sizes.filter((k) => !found.some((f) => f.kode === k))
+    if (missing.length) throw new AppError(422, 'UKURAN_TIDAK_ADA', `Ukuran cetak tidak dikenal: ${missing.join(', ')}.`)
+  }
+}
+
 // Pilihan untuk layar resep: produk, teknik, ukuran cetak beserta jumlah baris resep masing-masing.
 adminStockRouter.get('/bom/options', h(async (_req, res) => {
   const [products, techniques, printSizes] = await Promise.all([
@@ -160,6 +179,7 @@ adminStockRouter.put('/bom/products/:id', h(async (req, res) => {
   const id = intParam(req.params.id)
   const items = z.array(z.object({ materialId: z.number().int().positive(), qtyPerPcs: z.number().positive() })).parse(req.body)
   await withActor(req.user!.id, null, async (tx) => {
+    await checkRecipeRefs(tx, { table: 'products', id, label: 'Produk' }, items.map((i) => i.materialId))
     await tx.$executeRaw`DELETE FROM product_bom WHERE product_id = ${id}`
     for (const it of items) {
       await tx.$executeRaw`INSERT INTO product_bom(product_id, material_id, qty_per_pcs) VALUES (${id}, ${it.materialId}, ${it.qtyPerPcs})`
@@ -182,6 +202,8 @@ adminStockRouter.put('/bom/techniques/:id', h(async (req, res) => {
     printSizeKode: z.string().min(1).max(10), materialId: z.number().int().positive(), qtyPerPcs: z.number().positive(),
   })).parse(req.body)
   await withActor(req.user!.id, null, async (tx) => {
+    await checkRecipeRefs(tx, { table: 'print_techniques', id, label: 'Teknik sablon' },
+      items.map((i) => i.materialId), items.map((i) => i.printSizeKode))
     await tx.$executeRaw`DELETE FROM technique_bom WHERE technique_id = ${id}`
     for (const it of items) {
       await tx.$executeRaw`INSERT INTO technique_bom(technique_id, print_size_kode, material_id, qty_per_pcs)

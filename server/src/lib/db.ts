@@ -59,7 +59,12 @@ export function mapDbError(err: unknown): unknown {
     return new AppError(422, 'DATA_TIDAK_VALID', 'Data melanggar aturan database.', constraint ?? null)
   }
   if (sqlState === '23503' || /foreign key/i.test(message)) {
-    return new AppError(409, 'MASIH_DIPAKAI', 'Data masih dipakai data lain atau referensinya tidak ada.')
+    // INSERT/UPDATE ke rujukan yang tidak ada ≠ DELETE data yang masih dirujuk.
+    if (/is not present in table|insert or update on table/i.test(message)) {
+      const ref = /Key \(([^)]+)\)=\(([^)]*)\)/.exec(message)
+      return new AppError(422, 'REFERENSI_TIDAK_ADA', 'Data yang dirujuk tidak ditemukan.', ref ? `${ref[1]}=${ref[2]}` : null)
+    }
+    return new AppError(409, 'MASIH_DIPAKAI', 'Data masih dipakai data lain.')
   }
   if (sqlState === '40P01' || /deadlock/i.test(message)) {
     return new AppError(409, 'COBA_LAGI', 'Server sedang sibuk, silakan coba lagi.')

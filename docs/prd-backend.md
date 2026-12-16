@@ -145,7 +145,7 @@ Format respons error semua endpoint:
 | `TRANSISI_ILEGAL`, `BELUM_LUNAS`, `NOMINAL_TIDAK_SESUAI`, `NOMINAL_TIDAK_VALID`, `CATATAN_WAJIB`, `ALASAN_WAJIB`, `TERMIN_TIDAK_VALID`, `DP_TIDAK_TERSEDIA`, `JAM_TIDAK_VALID`, `QRIS_TIDAK_VALID`, `KANAL_TIDAK_VALID`, `BAHAN_DASAR_BELUM_TERDAFTAR`, `BAHAN_TIDAK_VALID`, `BUKAN_PAKET`, `QTY_TIDAK_VALID` | 422 |
 | SQLSTATE `23505` unique violation | 409; jika constraint `uq_payments_waiting` → code `BUKTI_MENUNGGU` ("Masih ada bukti yang sedang dicek"); `users_email_key` → `EMAIL_TERPAKAI` |
 | SQLSTATE `23514` check violation | 422, code `DATA_TIDAK_VALID` (sertakan nama constraint di `details`) |
-| SQLSTATE `23503` foreign key | 422 untuk input; 409 `MASIH_DIPAKAI` saat delete |
+| SQLSTATE `23503` foreign key | 422 `REFERENSI_TIDAK_ADA` untuk input; 409 `MASIH_DIPAKAI` saat delete. Resep memeriksa rujukan lebih dulu: 422 `UKURAN_TIDAK_ADA` / `BAHAN_TIDAK_ADA`, 404 produk/teknik |
 | SQLSTATE `40P01` deadlock (setelah retry) | 409 `COBA_LAGI` |
 | Zod gagal | 400 `VALIDASI`, `details` = issue Zod |
 | Tidak login / token salah | 401 `BELUM_LOGIN` |
