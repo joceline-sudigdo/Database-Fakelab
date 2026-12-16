@@ -43,7 +43,7 @@ export default function Footer() {
       <div className="border-t border-background/15">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-5 text-[11px] uppercase tracking-[0.14em] text-background/60 sm:px-6">
           <p>© {new Date().getFullYear()} FAKELAB. Semua hak dilindungi.</p>
-          <p>Indonesia · IDR Rp</p>
+          <p className="flex gap-4"><Link href="/kredit-foto" className="hover:text-background hover:underline">Kredit foto</Link><span>Indonesia · IDR Rp</span></p>
         </div>
       </div>
     </footer>

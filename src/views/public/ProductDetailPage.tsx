@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { ArrowLeft, Wand2 } from 'lucide-react'
 import AsyncState from '@/components/common/AsyncState'
-import GarmentArt from '@/components/common/GarmentArt'
+import ProductPhoto from '@/components/common/ProductPhoto'
 import { useAsync } from '@/hooks/useAsync'
 import { catalogService } from '@/services/catalog.service'
 import { categoryLabel } from '@/utils/labels'
@@ -19,7 +19,7 @@ export default function ProductDetailPage() {
         <AsyncState loading={loading} error={error} onRetry={reload} empty={!p} emptyText="Produk tidak ditemukan.">
           {p && (
             <div className="grid gap-8 md:grid-cols-2">
-              <div className="panel bg-muted p-10"><GarmentArt kategori={p.kategori} className="mx-auto w-full max-w-xs" /></div>
+              <div className="panel relative aspect-[4/5] overflow-hidden bg-muted"><ProductPhoto src={p.gambar} kategori={p.kategori} alt={p.nama} /></div>
               <div>
                 <span className="label-tech">{categoryLabel[p.kategori]}</span>
                 <h1 className="mt-1 text-4xl font-bold">{p.nama}</h1>

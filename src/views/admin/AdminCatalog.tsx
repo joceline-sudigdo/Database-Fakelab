@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Search } from 'lucide-react'
 import AsyncState from '@/components/common/AsyncState'
 import Field from '@/components/common/Field'
-import GarmentArt from '@/components/common/GarmentArt'
+import ProductPhoto from '@/components/common/ProductPhoto'
 import { useAsync } from '@/hooks/useAsync'
 import { useFlash } from '@/hooks/useFlash'
 import { catalogService } from '@/services/catalog.service'
@@ -23,7 +23,7 @@ function Row({ p, onSaved }: { p: Product; onSaved: () => void }) {
   }
   return (
     <article className="panel grid gap-4 p-4 md:grid-cols-[8rem_1fr]">
-      <div className="bg-muted p-2">{v.gambar.startsWith('data:') ? <img src={v.gambar} alt={v.nama} className="h-28 w-full object-cover" /> : <GarmentArt kategori={v.kategori} className="h-28 w-full" />}</div>
+      <div className="relative h-32 overflow-hidden rounded-field bg-muted md:h-auto md:min-h-32"><ProductPhoto src={v.gambar} kategori={v.kategori} alt={v.nama} /></div>
       <div className="space-y-3">
         <h3 className="font-bold">{v.nama}</h3>
         <Field label="Kategori"><select className={inputCls} value={v.kategori} onChange={(e) => setV({ ...v, kategori: e.target.value as ProductCategory })}>

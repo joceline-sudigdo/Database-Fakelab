@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import GarmentArt from '@/components/common/GarmentArt'
+import ProductPhoto from '@/components/common/ProductPhoto'
 import { categoryLabel } from '@/utils/labels'
 import { formatRupiah } from '@/utils/format'
 import type { Product } from '@/types'
@@ -11,8 +11,7 @@ export default function ProductCard({ p, badge }: { p: Product; badge?: string }
     <article className="group">
       <div className="relative aspect-[4/5] overflow-hidden bg-muted">
         <Link href={`/katalog/${p.id}`} className="absolute inset-0" aria-label={`Detail ${p.nama}`}>
-          {/* Slot foto: ganti GarmentArt dengan <img> produk asli bila tersedia */}
-          <GarmentArt kategori={p.kategori} warna="#ffffff" className="absolute inset-[14%] h-[72%] w-[72%] transition-transform duration-500 group-hover:scale-105" />
+          <ProductPhoto src={p.gambar} kategori={p.kategori} alt={p.nama} className="transition-transform duration-500 group-hover:scale-105" />
         </Link>
         {badge && <span className="tag pointer-events-none absolute left-3 top-3 bg-primary text-primary-foreground">{badge}</span>}
         <span className="pointer-events-none absolute right-3 top-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">MOQ {p.minimalOrder}</span>

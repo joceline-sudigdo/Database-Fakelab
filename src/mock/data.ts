@@ -89,7 +89,7 @@ export const mockUsers: (User & { password: string })[] = [
 // Gambar produksi asli belum tersedia: `gambar` kosong → UI menampilkan ilustrasi placeholder.
 export const mockPortfolio: PortfolioItem[] = [
   { id: 'pf1', judul: 'Merch Tur Band Garasi', teknik: 'Plastisol', bahan: 'Heavyweight Cotton 16s', jumlah: 240, kategori: 'tshirt', warna: '#1d1f24' },
-  { id: 'pf2', judul: 'Seragam Komunitas Sepeda', teknik: 'DTF Industrial HD', bahan: 'Cotton Combed 24s', jumlah: 120, kategori: 'tshirt', warna: '#3b5b8c' },
+  { id: 'pf2', judul: 'Seragam Komunitas Sepeda', teknik: 'DTF Industrial HD', bahan: 'Cotton Combed 24s', jumlah: 120, kategori: 'tshirt', warna: '#3b5b8c', gambar: '/images/tshirt-stack.jpg' },
   { id: 'pf3', judul: 'Topi Kedai Kopi Lokal', teknik: 'High Density 3D', bahan: 'Cotton Twill', jumlah: 60, kategori: 'headwear', warna: '#8a6a3f' },
   { id: 'pf4', judul: 'Jaket Angkatan Kampus', teknik: 'Plastisol', bahan: 'Heavy Fleece 330 GSM', jumlah: 90, kategori: 'outerwear', warna: '#2f4a3a' },
   { id: 'pf5', judul: 'Totebag Seminar Nasional', teknik: 'Plastisol', bahan: 'Kanvas 12 oz', jumlah: 300, kategori: 'totebag', warna: '#e8e2d6' },

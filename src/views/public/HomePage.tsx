@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import AsyncState from '@/components/common/AsyncState'
 import GarmentArt from '@/components/common/GarmentArt'
+import ProductPhoto from '@/components/common/ProductPhoto'
 import ContactSection from '@/components/common/ContactSection'
 import ProductCard from '@/components/catalog/ProductCard'
 import PortfolioCard from '@/components/catalog/PortfolioCard'
@@ -73,8 +74,8 @@ export default function HomePage() {
           {categories.map((c) => (
             <li key={c} className="w-36 shrink-0 snap-start sm:w-auto">
               <Link href={`/katalog?kategori=${c}`} className="group block">
-                <div className="relative aspect-square bg-muted transition-colors group-hover:bg-primary">
-                  <GarmentArt kategori={c} warna="#ffffff" className="absolute inset-[18%] h-[64%] w-[64%]" />
+                <div className="relative aspect-square overflow-hidden bg-muted ring-primary ring-offset-2 transition group-hover:ring-2">
+                  <ProductPhoto kategori={c} alt={categoryLabel[c]} className="transition-transform duration-500 group-hover:scale-105" />
                 </div>
                 <p className="mt-2 text-xs font-bold uppercase tracking-[0.14em] group-hover:text-primary">{categoryLabel[c]}</p>
               </Link>
