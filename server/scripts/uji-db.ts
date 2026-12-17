@@ -1,8 +1,9 @@
 /**
- * FAKELAB — Uji database: fungsional, konkurensi (dua sesi sungguhan), isolation level, dan benchmark index.
+ * FAKELAB — Uji database: fungsional, konkurensi (dua sesi sungguhan), isolation level, fitur lanjutan
+ * (procedure, materialized view, audit, pencarian, role/RLS), dan benchmark index.
  *
  *   npm run uji:db                 → menyalakan PostgreSQL sekali-pakai di folder sementara,
- *                                    memuat database/schema.sql + seed_stok.sql, menjalankan semua uji,
+ *                                    memuat database/schema.sql + seed_stok.sql + schema_lanjutan.sql, menjalankan semua uji,
  *                                    menulis database/tests/hasil/hasil-uji-db.md, lalu mematikan dan
  *                                    menghapus database itu. Tidak menyentuh Supabase.
  *   npm run uji:db -- --db <url>   → memakai database yang sudah ada (skema sudah dimuat).
@@ -102,9 +103,8 @@ async function nyalakanPostgres(): Promise<{ url: string; stop: () => void; vers
     const url = `postgres://postgres@127.0.0.1:${port}/fakelab_uji`
     const c = new Client({ connectionString: url })
     await c.connect()
-    console.log('Memuat database/schema.sql dan database/seed_stok.sql ...')
-    await c.query(fs.readFileSync(path.join(DB_DIR, 'schema.sql'), 'utf8'))
-    await c.query(fs.readFileSync(path.join(DB_DIR, 'seed_stok.sql'), 'utf8'))
+    console.log('Memuat database/schema.sql, seed_stok.sql, dan schema_lanjutan.sql ...')
+    for (const f of ['schema.sql', 'seed_stok.sql', 'schema_lanjutan.sql']) await c.query(fs.readFileSync(path.join(DB_DIR, f), 'utf8'))
     await c.end()
     return { url, stop, versi }
   } catch (e) {
@@ -545,6 +545,238 @@ async function ujiIsolasi(setup: Client) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// L. Fitur lanjutan (database/schema_lanjutan.sql): procedure, materialized view, tutup buku,
+//    audit log, pencarian trigram/full-text, role dan Row Level Security
+// ---------------------------------------------------------------------------------------------
+/** Menjalankan `fn` sebagai role tertentu (dan pengguna aplikasi tertentu) dalam transaksi yang selalu dibatalkan. */
+async function sebagai<T>(c: Client, role: string, aktor: number | null, fn: () => Promise<T>): Promise<Coba<T>> {
+  await c.query('BEGIN')
+  await c.query(`SET LOCAL ROLE ${role}`)
+  if (aktor) await c.query(`SELECT set_config('app.user_id', $1, true)`, [String(aktor)])
+  const r = await coba(fn())
+  await c.query('ROLLBACK')
+  return r
+}
+const sqlState = (r: Coba<unknown>) => (r.ok ? 'sukses' : `${r.err.code ?? '?'} ${r.err.message.split('\n')[0]}`)
+
+async function ujiLanjutan(setup: Client) {
+  const L = 'Lanjutan'
+  console.log('\n[L] Fitur lanjutan (database/schema_lanjutan.sql)')
+  const ada = (await setup.query(`SELECT to_regnamespace('analitik') IS NOT NULL AS ada`)).rows[0].ada as boolean
+  if (!ada) {
+    catat(L, 'L0. schema_lanjutan.sql terpasang', 'schema analitik ada', false,
+      'Belum dimuat ke database ini. Jalankan database/schema_lanjutan.sql lalu ulangi.', true)
+    return
+  }
+  const q1 = async (c: Client, sql: string, p: unknown[] = []) => (await c.query(sql, p)).rows[0]
+  const omzetBulanIni = async () =>
+    Number((await q1(setup, `SELECT COALESCE(SUM(omzet), 0) AS v FROM analitik.mv_penjualan_bulanan
+                             WHERE bulan = date_trunc('month', now())::date AND kategori = 'tshirt'`)).v)
+
+  // ---------- L1. Stored procedure verifikasi ----------
+  const { fabric, mat } = await bahanBaru(setup, { M: 20 })
+  const p = await pesananDenganBukti(setup, fabric, [['M', 12]])
+  await setup.query('CALL analitik.sp_refresh_laporan()')
+  const omzetAwal = await omzetBulanIni()
+  const call = await coba(setup.query(
+    `CALL sp_verifikasi_pembayaran($1::int, $2::int, $3::int, false, NULL, NULL, NULL, NULL)`, [p.payment, p.nominal, fx.adminA]))
+  const out = call.ok ? call.val.rows[0] : {}
+  const st = await stok(setup, mat.M)
+  const oleh = (await q1(setup, `SELECT diproses_oleh FROM payments WHERE id = $1`, [p.payment])).diproses_oleh
+  catat(L, 'L1. CALL sp_verifikasi_pembayaran oleh admin', 'OUT: nomor invoice + status diproses; stok dipesan; pelaku tercatat',
+    call.ok && String(out.o_invoice_no).startsWith('INV-') && out.o_status === 'diproses' && st.reserved === 12 && oleh === fx.adminA,
+    call.ok ? `o_invoice_no=${out.o_invoice_no}, o_status=${out.o_status}, o_percobaan=${out.o_percobaan}; reserved=${st.reserved}; diproses_oleh=admin A`
+      : pesan(call))
+  const p2 = await pesananDenganBukti(setup, fabric, [['M', 1]])
+  const callCust = await coba(setup.query(
+    `CALL sp_verifikasi_pembayaran($1::int, $2::int, $3::int, false, NULL, NULL, NULL, NULL)`, [p2.payment, p2.nominal, fx.customer]))
+  catat(L, 'L1b. CALL sp_verifikasi_pembayaran oleh pelanggan', 'DILARANG', kodeError(callCust) === 'DILARANG', pesan(callCust))
+
+  // ---------- L2. Procedure ubah status ----------
+  const kirim = await coba(setup.query(`CALL sp_ubah_status_pesanan($1, 'dikirim', $2::int, 'Resi JNE UJI-123', NULL, NULL)`, [p.kode, fx.adminB]))
+  const riwayat = await q1(setup, `SELECT status, catatan, changed_by FROM order_status_history WHERE order_id = $1 ORDER BY id DESC LIMIT 1`, [p.order])
+  catat(L, 'L2. CALL sp_ubah_status_pesanan diproses → dikirim', 'Riwayat berisi catatan resi dan admin B',
+    kirim.ok && riwayat.status === 'dikirim' && riwayat.catatan === 'Resi JNE UJI-123' && riwayat.changed_by === fx.adminB,
+    kirim.ok ? `o_status_lama=${kirim.val.rows[0].o_status_lama}; riwayat: ${riwayat.status}, "${riwayat.catatan}", oleh admin B` : pesan(kirim))
+  const ilegal = await coba(setup.query(`CALL sp_ubah_status_pesanan($1, 'pending', $2::int, NULL, NULL, NULL)`, [p.kode, fx.adminB]))
+  catat(L, 'L2b. CALL sp_ubah_status_pesanan dikirim → pending', 'TRANSISI_ILEGAL (trigger tetap menjaga)',
+    kodeError(ilegal) === 'TRANSISI_ILEGAL', pesan(ilegal))
+  await setup.query(`CALL sp_ubah_status_pesanan($1, 'selesai', $2::int, 'Diterima pelanggan', NULL, NULL)`, [p.kode, fx.adminB])
+
+  // ---------- L3. Materialized view: basi sampai di-refresh ----------
+  const omzetBasi = await omzetBulanIni()
+  const sub = Number((await q1(setup, `SELECT SUM(subtotal) AS v FROM order_items WHERE order_id = $1`, [p.order])).v)
+  await setup.query('CALL analitik.sp_refresh_laporan()')
+  const omzetBaru = await omzetBulanIni()
+  const status = (await setup.query(`SELECT mv, durasi_ms FROM analitik.status_refresh ORDER BY mv`)).rows
+  catat(L, 'L3. Materialized view laporan + CALL analitik.sp_refresh_laporan()',
+    'Sebelum refresh angka lama; sesudah refresh omzet naik sebesar pesanan yang selesai',
+    omzetBasi === omzetAwal && omzetBaru === omzetAwal + sub && status.length === 3,
+    `omzet kaos bulan ini: ${omzetAwal} → (pesanan selesai, belum refresh) ${omzetBasi} → (sesudah refresh) ${omzetBaru}; ` +
+      `refresh: ${status.map((s) => `${s.mv} ${s.durasi_ms} ms`).join(', ')}`)
+
+  // ---------- L4. REFRESH CONCURRENTLY tidak memblokir pembaca ----------
+  const R = await sesi('pembaca-laporan')
+  const W = await sesi('refresh-laporan')
+  await R.query('BEGIN')
+  await R.query('SELECT count(*) FROM analitik.mv_kas_harian')
+  const t0 = Date.now()
+  const konk = await coba(W.query('REFRESH MATERIALIZED VIEW CONCURRENTLY analitik.mv_kas_harian'))
+  const msKonk = Date.now() - t0
+  const biasa = coba(W.query('REFRESH MATERIALIZED VIEW analitik.mv_kas_harian'))
+  const tunggu = await tungguTerkunci(setup, W)
+  await R.query('COMMIT')
+  const biasaHasil = await biasa
+  catat(L, 'L4. Laporan sedang dibaca: REFRESH CONCURRENTLY vs REFRESH biasa',
+    'CONCURRENTLY langsung selesai; REFRESH biasa menunggu sampai pembaca selesai',
+    konk.ok && msKonk < 3000 && tunggu.menunggu && biasaHasil.ok,
+    `CONCURRENTLY: ${konk.ok ? `selesai ${msKonk} ms` : pesan(konk)}; biasa: ${tunggu.menunggu ? `menunggu kunci (${tunggu.jenis})` : 'tidak menunggu'}, lanjut setelah pembaca COMMIT`)
+
+  // ---------- L5. Tutup buku harian ----------
+  await setup.query(`UPDATE payments SET diproses_pada = diproses_pada - interval '1 day' WHERE id = $1`, [p.payment])
+  const sudahAda = Number((await q1(setup, `SELECT count(*) AS n FROM analitik.tutup_buku_harian WHERE tanggal = current_date - 1`)).n) > 0
+  const tutup = await coba(setup.query(`CALL analitik.sp_tutup_buku(current_date - 2, current_date - 1, $1::int)`, [fx.adminA]))
+  const kemarin = await q1(setup, `SELECT kas_masuk, laba_kotor, jumlah_pembayaran FROM analitik.tutup_buku_harian WHERE tanggal = current_date - 1`)
+  const ulang = await coba(setup.query(`CALL analitik.sp_tutup_buku(current_date - 2, current_date - 1, $1::int)`, [fx.adminA]))
+  const nHari = Number((await q1(setup, `SELECT count(*) AS n FROM analitik.tutup_buku_harian WHERE tanggal >= current_date - 2`)).n)
+  catat(L, 'L5. CALL analitik.sp_tutup_buku (COMMIT per hari, idempoten)', 'Dua hari tertutup; kas kemarin memuat pembayaran; dijalankan ulang tidak menggandakan',
+    tutup.ok && ulang.ok && nHari === 2 && (sudahAda || Number(kemarin?.kas_masuk) >= p.nominal),
+    tutup.ok ? `kemarin: kas_masuk=${kemarin.kas_masuk}, laba_kotor=${kemarin.laba_kotor}, pembayaran=${kemarin.jumlah_pembayaran}; baris setelah CALL kedua: ${nHari}` : pesan(tutup))
+  const ubahTutup = await coba(setup.query(`UPDATE analitik.tutup_buku_harian SET kas_masuk = 0 WHERE tanggal = current_date - 1`))
+  catat(L, 'L5b. Mengubah hari yang sudah ditutup', 'PERIODE_DITUTUP', kodeError(ubahTutup) === 'PERIODE_DITUTUP', pesan(ubahTutup))
+  const hariIni = await coba(setup.query(`CALL analitik.sp_tutup_buku(current_date, current_date)`))
+  catat(L, 'L5c. Menutup hari yang belum selesai', 'PERIODE_BELUM_SELESAI', kodeError(hariIni) === 'PERIODE_BELUM_SELESAI', pesan(hariIni))
+  await setup.query('BEGIN')
+  const dalamTx = await coba(setup.query(`CALL analitik.sp_tutup_buku(current_date - 3, current_date - 3)`))
+  await setup.query('ROLLBACK')
+  catat(L, 'L5d. CALL procedure ber-COMMIT dari dalam BEGIN ... ', 'Ditolak 2D000: COMMIT di procedure hanya boleh di transaksi teratas',
+    !dalamTx.ok && dalamTx.err.code === '2D000', sqlState(dalamTx))
+
+  // ---------- L6. Audit log ----------
+  const auditTerakhir = (tabel: string, id: number) =>
+    q1(setup, `SELECT operasi, kolom_berubah, data_lama, data_baru, oleh FROM audit.log_perubahan
+                WHERE tabel = $1 AND kunci @> jsonb_build_object('id', $2::int) ORDER BY id DESC LIMIT 1`, [tabel, id])
+  const nAudit = async () => Number((await q1(setup, `SELECT count(*) AS n FROM audit.log_perubahan`)).n)
+  await setup.query('BEGIN')
+  await setup.query(`SELECT set_config('app.user_id', $1, true)`, [String(fx.adminA)])
+  await setup.query(`UPDATE products SET harga_dasar = harga_dasar + 5000 WHERE id = $1`, [fx.product])
+  await setup.query('COMMIT')
+  const a = await auditTerakhir('products', fx.product)
+  catat(L, 'L6. Admin menaikkan harga produk', 'Audit mencatat kolom harga_dasar saja, nilai lama/baru, dan pelakunya',
+    a?.operasi === 'UPDATE' && JSON.stringify(a.kolom_berubah) === '["harga_dasar"]' && a.data_lama.harga_dasar === 50000 &&
+      a.data_baru.harga_dasar === 55000 && a.oleh === fx.adminA,
+    a ? `${a.operasi} kolom=${JSON.stringify(a.kolom_berubah)} lama=${JSON.stringify(a.data_lama)} baru=${JSON.stringify(a.data_baru)} oleh=admin A` : 'tidak ada baris audit')
+  const n0 = await nAudit()
+  await setup.query(`UPDATE products SET harga_dasar = harga_dasar WHERE id = $1`, [fx.product])
+  const n1 = await nAudit()
+  await setup.query(`UPDATE users SET password_hash = 'hash-baru-rahasia' WHERE id = $1`, [fx.customer])
+  const u = await auditTerakhir('users', fx.customer)
+  const bocor = JSON.stringify(u ?? {}).includes('hash-baru-rahasia')
+  catat(L, 'L6b. UPDATE tanpa perubahan nilai; ganti password', 'Tidak dicatat; password dicatat "berubah" tanpa nilainya',
+    n1 === n0 && u?.kolom_berubah?.includes('password_hash') && !bocor,
+    `UPDATE tanpa perubahan: ${n1 - n0} baris audit baru; ganti password: kolom=${JSON.stringify(u?.kolom_berubah)}, nilai hash ikut tersimpan: ${bocor ? 'YA' : 'tidak'}`)
+  const hapusAudit = await coba(setup.query(`DELETE FROM audit.log_perubahan`))
+  catat(L, 'L6c. Menghapus log audit (bahkan oleh pemilik database)', 'AUDIT_TERKUNCI', kodeError(hapusAudit) === 'AUDIT_TERKUNCI', pesan(hapusAudit))
+
+  // ---------- L7. Pencarian ----------
+  await setup.query('BEGIN')
+  await setup.query('SET LOCAL enable_seqscan = off')
+  const plan = (await setup.query(`EXPLAIN (FORMAT JSON) SELECT id FROM materials m WHERE (m.kode ILIKE $1 OR m.nama ILIKE $1)`, ['%hitam%'])).rows[0]['QUERY PLAN']
+  await setup.query('ROLLBACK')
+  const pakaiIdx = JSON.stringify(plan).includes('idx_materials_cari')
+  catat(L, 'L7. Query pencarian bahan backend (ILIKE \'%kata%\')', 'Dapat dilayani index GIN trigram idx_materials_cari',
+    pakaiIdx, pakaiIdx ? 'Rencana: BitmapOr dari Bitmap Index Scan idx_materials_cari (B-tree tidak bisa untuk %kata%)' : JSON.stringify(plan).slice(0, 200))
+  const typo = (await setup.query(`SELECT nama, cara, round(skor::numeric, 2) AS skor FROM cari_produk('hodie')`)).rows
+  const kata = (await setup.query(`SELECT nama, cara FROM cari_produk('kaos')`)).rows
+  catat(L, 'L7b. SELECT cari_produk(\'hodie\') dan cari_produk(\'kaos\')', 'Salah ketik tetap menemukan Hoodie; kata utuh lewat full-text',
+    typo.some((r) => /hoodie/i.test(r.nama)) && kata.length > 0 && kata.every((r) => r.cara === 'kata'),
+    `'hodie' → ${typo.map((r) => `${r.nama} (${r.cara}, ${r.skor})`).join(', ')}; 'kaos' → ${kata.map((r) => r.nama).join(', ')}`)
+
+  // ---------- L8. Least privilege: backend sebagai fakelab_app ----------
+  const app = await sesi('backend-fakelab_app')
+  await app.query('SET ROLE fakelab_app')
+  const b = await bahanBaru(app, { M: 15 })
+  const pa = await pesananDenganBukti(app, b.fabric, [['M', 12]])
+  const vApp = await verifikasi(app, fx.adminA, pa.payment, pa.nominal)
+  const stApp = await stok(app, b.mat.M)
+  catat(L, 'L8. Alur lengkap sebagai role fakelab_app', 'Pesanan → tagihan → bukti → verifikasi → stok dipesan tetap berjalan',
+    vApp.ok && (await statusPesanan(app, pa.order)) === 'diproses' && stApp.reserved === 12,
+    vApp.ok ? `tanpa hak UPDATE stok/tagihan pun berhasil, karena lewat fungsi SECURITY DEFINER; reserved=${stApp.reserved}` : pesan(vApp))
+  const appUji: [string, string][] = [
+    ['UPDATE materials SET on_hand = on_hand + 100', `UPDATE materials SET on_hand = on_hand + 100 WHERE id = ${b.mat.M}`],
+    ["UPDATE invoices SET status = 'lunas'", `UPDATE invoices SET status = 'lunas', lunas_pada = now() WHERE order_id = ${pa.order}`],
+    ["UPDATE payments SET status = 'diterima'", `UPDATE payments SET status = 'diterima' WHERE id = ${pa.payment}`],
+    ['DELETE FROM stock_movements', `DELETE FROM stock_movements WHERE material_id = ${b.mat.M}`],
+  ]
+  const appHasil = []
+  for (const [nama, sql] of appUji) appHasil.push([nama, await sebagai(app, 'fakelab_app', fx.adminA, () => app.query(sql))] as const)
+  const minimum = await sebagai(app, 'fakelab_app', fx.adminA, () => app.query(`UPDATE materials SET stok_minimum = 5 WHERE id = $1`, [b.mat.M]))
+  catat(L, 'L8b. fakelab_app mengubah stok/tagihan/pembayaran/mutasi langsung', 'Ditolak 42501 (permission denied); kolom stok_minimum tetap boleh',
+    appHasil.every(([, r]) => !r.ok && r.err.code === '42501') && minimum.ok,
+    appHasil.map(([n, r]) => `${n}: ${r.ok ? 'BERHASIL' : r.err.code}`).join('; ') + `; UPDATE stok_minimum: ${minimum.ok ? 'boleh' : sqlState(minimum)}`)
+  await app.query('RESET ROLE')
+
+  // ---------- L9. fakelab_laporan ----------
+  const lap = await sebagai(setup, 'fakelab_laporan', null, async () => ({
+    mv: Number((await setup.query(`SELECT count(*) AS n FROM analitik.mv_penjualan_bulanan`)).rows[0].n),
+    view: Number((await setup.query(`SELECT count(*) AS n FROM v_cash_daily`)).rows[0].n),
+  }))
+  const lapUsers = await sebagai(setup, 'fakelab_laporan', null, () => setup.query(`SELECT email FROM users LIMIT 1`))
+  const lapExec = await sebagai(setup, 'fakelab_laporan', null, () => setup.query(`SELECT fn_release_order(1)`))
+  catat(L, 'L9. Role fakelab_laporan', 'Boleh baca laporan; tidak boleh baca data pelanggan atau memanggil fungsi transaksi',
+    lap.ok && !lapUsers.ok && lapUsers.err.code === '42501' && !lapExec.ok && lapExec.err.code === '42501',
+    `baca laporan: ${lap.ok ? 'boleh' : sqlState(lap)}; SELECT users: ${sqlState(lapUsers).slice(0, 60)}; fungsi transaksi: ${sqlState(lapExec).slice(0, 60)}`)
+
+  // ---------- L10. fakelab_pelanggan + Row Level Security ----------
+  const lain = (await q1(setup, `INSERT INTO users(nama, email, password_hash) VALUES ('UJI-K Pelanggan Lain', $1, 'x') RETURNING id`,
+    [`uji-k-lain-${fx.tag}@fakelab.test`])).id as number
+  await setup.query(
+    `INSERT INTO orders(kode, user_id, mode, estimasi_total, penerima_nama, penerima_telepon, alamat, kota, kode_pos)
+     VALUES ($1, $2, 'mau_nawar', 100000, 'Lain', '08', 'Jl. Lain', 'Malang', '65141')`, [`FKL-${fx.tag}-LAIN`, lain])
+  const milikSendiri = Number((await q1(setup, `SELECT count(*) AS n FROM orders WHERE user_id = $1`, [fx.customer])).n)
+  const totalSemua = Number((await q1(setup, `SELECT count(*) AS n FROM orders`)).n)
+  const terlihat = await sebagai(setup, 'fakelab_pelanggan', fx.customer, async () => ({
+    semua: Number((await setup.query(`SELECT count(*) AS n FROM orders`)).rows[0].n),
+    lain: Number((await setup.query(`SELECT count(*) AS n FROM orders WHERE user_id = $1`, [lain])).rows[0].n),
+    akun: Number((await setup.query(`SELECT count(*) AS n FROM users`)).rows[0].n),
+    tagihan: Number((await setup.query(`SELECT count(*) AS n FROM invoices`)).rows[0].n),
+  }))
+  catat(L, 'L10. Pelanggan membaca orders/users/invoices (RLS)', 'Hanya baris miliknya sendiri',
+    terlihat.ok && terlihat.val.semua === milikSendiri && terlihat.val.lain === 0 && terlihat.val.akun === 1 && totalSemua > milikSendiri,
+    terlihat.ok ? `orders terlihat ${terlihat.val.semua} dari ${totalSemua} (milik sendiri ${milikSendiri}); milik pelanggan lain: ${terlihat.val.lain}; ` +
+      `akun terlihat: ${terlihat.val.akun}; tagihan terlihat: ${terlihat.val.tagihan}` : pesan(terlihat))
+  const pelUji: [string, () => Promise<unknown>][] = [
+    ['SELECT password_hash FROM users', () => setup.query(`SELECT password_hash FROM users`)],
+    ['SELECT qris_payload FROM payment_accounts', () => setup.query(`SELECT qris_payload FROM payment_accounts`)],
+    ['UPDATE orders SET harga_final', () => setup.query(`UPDATE orders SET harga_final = 1 WHERE user_id = $1`, [fx.customer])],
+    ['INSERT pesanan atas nama pelanggan lain', () => setup.query(
+      `INSERT INTO orders(kode, user_id, mode, estimasi_total, penerima_nama, penerima_telepon, alamat, kota, kode_pos)
+       VALUES ($1, $2, 'mau_nawar', 1, 'x', '08', 'x', 'x', '1')`, [`FKL-${fx.tag}-PALSU`, lain])],
+  ]
+  const pelHasil = []
+  for (const [nama, fn] of pelUji) pelHasil.push([nama, await sebagai(setup, 'fakelab_pelanggan', fx.customer, fn)] as const)
+  const sendiri = await sebagai(setup, 'fakelab_pelanggan', fx.customer, () => setup.query(
+    `INSERT INTO orders(kode, user_id, mode, estimasi_total, penerima_nama, penerima_telepon, alamat, kota, kode_pos)
+     VALUES ($1, $2, 'mau_nawar', 100000, 'Uji', '08', 'Jl. Uji', 'Malang', '65141') RETURNING kode, status`, [`FKL-${fx.tag}-SENDIRI`, fx.customer]))
+  catat(L, 'L10b. Pelanggan membaca kolom rahasia / mengubah harga / memalsukan pemilik',
+    'Ditolak 42501 (column privilege dan policy RLS); membuat pesanan sendiri tetap boleh',
+    pelHasil.every(([, r]) => !r.ok && r.err.code === '42501') && sendiri.ok,
+    pelHasil.map(([n, r]) => `${n}: ${r.ok ? 'BERHASIL' : r.ok === false && /row-level/.test(r.err.message) ? '42501 RLS' : r.err.code}`).join('; ') +
+      `; pesanan sendiri: ${sendiri.ok ? 'boleh' : sqlState(sendiri)}`)
+
+  // ---------- L11. Fungsi inti aman ----------
+  const keamanan = await q1(setup, `
+    SELECT count(*) AS total,
+           count(*) FILTER (WHERE p.prosecdef AND EXISTS (SELECT 1 FROM unnest(p.proconfig) c WHERE c LIKE 'search_path=%')) AS aman,
+           count(*) FILTER (WHERE has_function_privilege('public', p.oid, 'EXECUTE')) AS terbuka_untuk_public
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.proname ~ '^(fn|trg)_'`)
+  catat(L, 'L11. Fungsi inti fn_/trg_', 'Semua SECURITY DEFINER dengan search_path tetap; tidak ada yang bisa dipanggil role PUBLIC',
+    Number(keamanan.total) > 0 && keamanan.aman === keamanan.total && Number(keamanan.terbuka_untuk_public) === 0,
+    `${keamanan.aman}/${keamanan.total} SECURITY DEFINER + search_path; terbuka untuk PUBLIC: ${keamanan.terbuka_untuk_public}`)
+}
+
+// ---------------------------------------------------------------------------------------------
 // Uji fungsional (test_supabase.sql) dan benchmark (benchmark_index.sql)
 // ---------------------------------------------------------------------------------------------
 async function jalankanFileSql(c: Client, file: string) {
@@ -574,7 +806,7 @@ function tabel(head: string[], rows: string[][]) {
 
 function tulisLaporan(info: { versi: string; sumber: string; detik: number }, bench: Record<string, unknown>[] | null) {
   const per = (k: string) => hasil.filter((h) => h.kelompok === k)
-  const ringkas = ['Fungsional', 'Konkurensi', 'Isolasi'].map((k) => {
+  const ringkas = ['Fungsional', 'Konkurensi', 'Isolasi', 'Lanjutan'].map((k) => {
     const h = per(k).filter((x) => !x.lewati)
     const lewat = per(k).length - h.length
     return [k, `${h.filter((x) => x.ok).length}/${h.length}` + (lewat ? ` (+${lewat} dilewati)` : '')]
@@ -602,12 +834,18 @@ function tulisLaporan(info: { versi: string; sumber: string; detik: number }, be
       'sesuai teori. I2, I3, I5 (SERIALIZABLE), dan I6 memperlihatkan cara mencegahnya. Itulah alasan fungsi uang dan stok ' +
       'FAKELAB memakai `SELECT ... FOR UPDATE` berurutan, ditambah CHECK sebagai jaring pengaman.'),
     '',
+    bagian('4. Fitur lanjutan (`database/schema_lanjutan.sql`)', 'Lanjutan',
+      'Stored procedure (CALL, parameter OUT, retry deadlock, COMMIT di dalam procedure), materialized view laporan dengan ' +
+      'REFRESH CONCURRENTLY, tutup buku harian yang terkunci, audit log JSONB, pencarian trigram/full-text, serta keamanan ' +
+      'berlapis: role least-privilege, column privilege, Row Level Security, dan fungsi SECURITY DEFINER. Uji L8–L10 ' +
+      'dijalankan dengan `SET ROLE` sehingga hak akses benar-benar diperiksa PostgreSQL.'),
+    '',
   ]
   if (bench) {
     md.push(
-      '## 4. Benchmark index (`database/tests/benchmark_index.sql`)',
+      '## 5. Benchmark index dan materialized view (`database/tests/benchmark_index.sql`)',
       '',
-      `Data sintetis ${Number(bench[0]?.jumlah_pesanan ?? 0).toLocaleString('id-ID')} pesanan di schema terpisah. Waktu = Execution Time tercepat dari 3 kali EXPLAIN ANALYZE.`,
+      `Data sintetis ${Number(bench[0]?.jumlah_pesanan ?? 0).toLocaleString('id-ID')} pesanan di schema terpisah. Waktu = Execution Time tercepat dari 3 kali EXPLAIN ANALYZE. Baris 10: sebelum = menghitung dari tabel pesanan, sesudah = membaca materialized view.`,
       '',
       tabel(
         ['No', 'Query aplikasi', 'Index', 'Tanpa index (ms)', 'Dengan index (ms)', 'Lebih cepat', 'Rencana tanpa index', 'Rencana dengan index'],
@@ -644,7 +882,7 @@ async function main() {
     DB_URL = pg.url
     stop = pg.stop
     versi = pg.versi
-    sumber = 'database sekali-pakai lokal (schema.sql + seed_stok.sql)'
+    sumber = 'database sekali-pakai lokal (schema.sql + seed_stok.sql + schema_lanjutan.sql)'
   }
   const setup = new Client({ connectionString: DB_URL, application_name: 'setup' })
   await setup.connect()
@@ -655,6 +893,7 @@ async function main() {
     fx = await siapkanFixture(setup)
     await ujiKonkurensi(setup)
     await ujiIsolasi(setup)
+    await ujiLanjutan(setup)
     let bench: Record<string, unknown>[] | null = null
     if (!tanpaBenchmark) {
       console.log('\n[B] database/tests/benchmark_index.sql (±10–40 detik) ...')

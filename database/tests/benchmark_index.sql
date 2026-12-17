@@ -9,9 +9,11 @@
 --      (CREATE TABLE ... LIKE public.x) TANPA index sekunder dan TANPA trigger.
 --      Tabel asli di schema public tidak dibaca, tidak dikunci, tidak diubah.
 --   2. Mengisi data sintetis dengan generate_series (default 100.000 pesanan).
---   3. Menjalankan 8 query aplikasi dengan EXPLAIN (ANALYZE) → "tanpa index".
---   4. Membuat index yang SAMA PERSIS dengan schema.sql, ANALYZE, lalu
---      menjalankan ulang query yang sama → "dengan index".
+--   3. Menjalankan 10 query aplikasi dengan EXPLAIN (ANALYZE) → "tanpa index".
+--   4. Membuat index yang SAMA PERSIS dengan schema.sql dan schema_lanjutan.sql
+--      (termasuk GIN trigram dan materialized view laporan), ANALYZE, lalu
+--      menjalankan ulang query yang sama → "dengan index". Query 10 setelah
+--      optimasi membaca materialized view, bukan menghitung ulang semua pesanan.
 --   5. Menghapus schema bench_fakelab dan menampilkan tabel hasil.
 --
 -- Jalankan: psql -d fakelab -f database/tests/benchmark_index.sql
@@ -172,11 +174,12 @@ CREATE TEMP TABLE bench_query (
     no      INT PRIMARY KEY,
     fitur   TEXT,     -- di mana query ini dipakai aplikasi
     idx     TEXT,     -- index yang diuji
-    sql     TEXT
+    sql     TEXT,
+    sql_dengan TEXT   -- jika diisi: query pengganti setelah optimasi (mis. membaca materialized view)
 );
 
 -- Nilai parameter diambil dari data yang ada, sama untuk sebelum dan sesudah index.
-INSERT INTO bench_query VALUES
+INSERT INTO bench_query(no, fitur, idx, sql) VALUES
  (1, 'Antrean verifikasi pembayaran (admin)', 'idx_payments_queue (status, diajukan_pada)',
   $q$SELECT p.id, i.no, o.kode, u.nama, i.nominal_tagihan, pa.nama, p.diajukan_pada
        FROM bench_fakelab.payments p
@@ -203,6 +206,16 @@ INSERT INTO bench_query VALUES
   $q$SELECT id, kode, created_at FROM bench_fakelab.orders WHERE status = 'menunggu_verifikasi'$q$),
  (8, 'Riwayat mutasi satu bahan (50 terakhir)', 'idx_movements_material (material_id, waktu)',
   $q$SELECT * FROM bench_fakelab.stock_movements WHERE material_id = 321 ORDER BY waktu DESC LIMIT 50$q$);
+
+-- Dari database/schema_lanjutan.sql: index trigram dan materialized view
+INSERT INTO bench_query VALUES
+ (9, 'Cari pesanan: nama penerima mengandung kata (ILIKE ''%…%'')', 'idx_orders_cari (GIN pg_trgm)',
+  $q$SELECT id, kode, penerima_nama FROM bench_fakelab.orders WHERE penerima_nama ILIKE '%54321%'$q$, NULL),
+ (10, 'Laporan omzet bulanan (owner)', 'MATERIALIZED VIEW + unique index',
+  $q$SELECT date_trunc('month', o.created_at)::date AS bulan, count(*) AS pesanan, sum(oi.subtotal) AS omzet
+       FROM bench_fakelab.orders o JOIN bench_fakelab.order_items oi ON oi.order_id = o.id
+      WHERE o.status = 'selesai' GROUP BY 1 ORDER BY 1$q$,
+  $q$SELECT bulan, pesanan, omzet FROM bench_fakelab.mv_omzet_bulanan ORDER BY bulan$q$);
 
 CREATE TEMP TABLE bench_hasil (
     no INT, fitur TEXT, idx TEXT,
@@ -240,13 +253,19 @@ SELECT pg_temp.buat_index('idx_invoices_order',     'CREATE INDEX idx_invoices_o
 SELECT pg_temp.buat_index('idx_invoices_due',       'CREATE INDEX idx_invoices_due ON bench_fakelab.invoices(status, jatuh_tempo)');
 SELECT pg_temp.buat_index('idx_orders_status',      'CREATE INDEX idx_orders_status ON bench_fakelab.orders(status)');
 SELECT pg_temp.buat_index('idx_movements_material', 'CREATE INDEX idx_movements_material ON bench_fakelab.stock_movements(material_id, waktu)');
+-- Dari schema_lanjutan.sql. Index trigram hanya dibuat jika ekstensi pg_trgm terpasang.
+SELECT pg_temp.buat_index('idx_orders_cari',
+       format('CREATE INDEX idx_orders_cari ON bench_fakelab.orders USING gin (kode %1$I.gin_trgm_ops, penerima_nama %1$I.gin_trgm_ops)', n.nspname))
+  FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_trgm';
+SELECT pg_temp.buat_index('mv_omzet_bulanan', (SELECT 'CREATE MATERIALIZED VIEW bench_fakelab.mv_omzet_bulanan AS ' || sql FROM bench_query WHERE no = 10));
+SELECT pg_temp.buat_index('uq_mv_omzet_bulanan', 'CREATE UNIQUE INDEX uq_mv_omzet_bulanan ON bench_fakelab.mv_omzet_bulanan(bulan)');
 
 ANALYZE bench_fakelab.orders, bench_fakelab.order_items, bench_fakelab.invoices,
-        bench_fakelab.payments, bench_fakelab.stock_movements;
+        bench_fakelab.payments, bench_fakelab.stock_movements, bench_fakelab.mv_omzet_bulanan;
 
 UPDATE bench_hasil h
    SET ms_dengan = u.ms, rencana_dengan = u.rencana
-  FROM bench_query q CROSS JOIN LATERAL pg_temp.ukur(q.sql) u
+  FROM bench_query q CROSS JOIN LATERAL pg_temp.ukur(COALESCE(q.sql_dengan, q.sql)) u
  WHERE q.no = h.no;
 
 -- Ukuran tabel dan index (biaya penyimpanan index)
